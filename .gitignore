@@ -1,0 +1,17 @@
+node_modules/
+.expo/
+.worktrees/
+assets/models/
+ios/
+android/
+dist/
+*.log
+.env*
+.dev-clips/
+.cache/
+expo-env.d.ts
+.metro-health-check*
+*.tsbuildinfo
+.kotlin/
+.DS_Store
+store/builds/

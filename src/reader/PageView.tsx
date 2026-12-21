@@ -1,0 +1,227 @@
+/**
+ * Page mode: the 604 Madani pages, each filling the screen width with its exact printed lines. Pages run right to
+ * left (page 1 on the right), pinch to zoom, and the list follows the reciter to the page of the current word.
+ */
+import { forwardRef, memo, Profiler, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { FlatList, I18nManager, ScrollView, StyleSheet, Text, View } from "react-native";
+import { GestureDetector, useExclusiveGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from "react-native-gesture-handler";
+import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
+import { quran } from "../quran/data";
+import { arabicDigits } from "../quran";
+import type { Palette } from "../ui/theme";
+import { useReducedMotion } from "../ui/motion";
+import { Curl, Leaf, Spine } from "./PageTurn";
+import { Basmala, JustifiedLine, SurahHeader } from "./lines";
+import type { Ink } from "./lines";
+import { useI18n } from "../ui/i18n";
+
+/** A printed line is 16 font sizes wide, as QUL sets DigitalKhatt's 1421H pages; JustifiedLine narrows the tight ones. */
+const SIZE_PER_WIDTH = 1 / 16;
+const ROWS = 15;
+const PAGES = Array.from({ length: quran.pageCount }, (_, i) => i + 1);
+
+export type Frame = { width: number; height: number; top: number; bottom: number };
+/**
+ * `jump` is an explicit move (navigation, a heatmap cell): it always lands on the page. `follow` keeps the reciter's
+ * current word in view and may leave the view where it is when the word already shows.
+ */
+export type PagerHandle = { jump(page: number): void; follow(page: number): void };
+
+type Props = {
+  page: number;
+  frame: Frame;
+  /** How much of the page's bottom something covers (the open debug panel): the page keeps its size and scrolls. */
+  cover?: number;
+  c: Palette;
+  onPage: (page: number) => void;
+  onTap: () => void;
+  onMistake: (g: number) => void;
+};
+
+const VIEWABILITY = { itemVisiblePercentThreshold: 60 };
+
+export const PageView = memo(
+  forwardRef<PagerHandle, Props>(function PageView({ page, frame, cover = 0, c, onPage, onTap, onMistake }, ref) {
+  const list = useRef<FlatList<number>>(null);
+  const [zoomed, setZoomed] = useState(false);
+  useImperativeHandle(ref, () => ({
+    jump: (p) => list.current?.scrollToIndex({ index: p - 1, animated: false }),
+    follow: (p) => list.current?.scrollToIndex({ index: p - 1, animated: true }),
+  }));
+  // FlatList wants one onViewableItemsChanged for its lifetime; it reads the latest onPage through a ref.
+  const onPageRef = useRef(onPage);
+  useEffect(() => {
+    onPageRef.current = onPage;
+  }, [onPage]);
+  const [viewable] = useState(() => ({ viewableItems }: { viewableItems: { item?: number }[] }) => {
+    const first = viewableItems[0]?.item;
+    if (first) onPageRef.current(first);
+  });
+  // Where the list is, in pages (0 is page 1), read off the scroll on the UI thread for the page turn. Under native
+  // RTL the offset counts from the left, as VirtualizedList itself reads it.
+  const p = useSharedValue(page - 1);
+  const rtl = I18nManager.isRTL;
+  const onScroll = useAnimatedScrollHandler((e) => {
+    const x = rtl ? e.contentSize.width - e.layoutMeasurement.width - e.contentOffset.x : e.contentOffset.x;
+    p.set(x / e.layoutMeasurement.width);
+  });
+  // Reduce Motion: the plain slide.
+  const still = useReducedMotion();
+  const render = useCallback(
+    ({ item }: { item: number }) => (
+      <Leaf index={item - 1} p={p} count={PAGES.length} width={frame.width} height={frame.height} still={still}>
+        <Zoomable width={frame.width} height={frame.height} onTap={onTap} onZoom={setZoomed}>
+          {cover ? (
+            <ScrollView style={{ height: frame.height }} contentContainerStyle={{ paddingBottom: cover }} showsVerticalScrollIndicator={false}>
+              <MushafPage page={item} frame={frame} c={c} onMistake={onMistake} />
+            </ScrollView>
+          ) : __DEV__ ? (
+            <Profiler id={`page ${item}`} onRender={logPageRender}>
+              <MushafPage page={item} frame={frame} c={c} onMistake={onMistake} />
+            </Profiler>
+          ) : (
+            <MushafPage page={item} frame={frame} c={c} onMistake={onMistake} />
+          )}
+        </Zoomable>
+      </Leaf>
+    ),
+    [frame, cover, c, onTap, onMistake, p, still],
+  );
+  return (
+    <View style={{ width: frame.width, height: frame.height, overflow: "hidden" }}>
+      <Animated.FlatList
+        ref={list}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        data={PAGES}
+        keyExtractor={String}
+        renderItem={render}
+        horizontal
+        // Pages run right to left in either UI language. Under native RTL the list already starts at the right; in a
+        // left-to-right app, inverting it does the same. VirtualizedList takes its offsets from I18nManager.isRTL, so
+        // the list must keep the app's own direction rather than override it.
+        inverted={!I18nManager.isRTL}
+        pagingEnabled
+        scrollEnabled={!zoomed}
+        showsHorizontalScrollIndicator={false}
+        initialScrollIndex={page - 1}
+        getItemLayout={(_, index) => ({ length: frame.width, offset: frame.width * index, index })}
+        windowSize={3}
+        initialNumToRender={1}
+        maxToRenderPerBatch={1}
+        onViewableItemsChanged={viewable}
+        viewabilityConfig={VIEWABILITY}
+      />
+      <Spine c={c} top={frame.top} bottom={frame.bottom} />
+      {!still && <Curl p={p} count={PAGES.length} width={frame.width} top={frame.top} bottom={frame.bottom} c={c} />}
+    </View>
+  );
+  }),
+  // `page` only seeds initialScrollIndex on mount; later navigation uses the imperative handle.
+  (a, b) => a.frame === b.frame && a.cover === b.cover && a.c === b.c && a.onPage === b.onPage && a.onTap === b.onTap && a.onMistake === b.onMistake,
+);
+
+/** Dev only: how long a page takes to render (React's own measure), to spot slow pages while swiping. */
+const logPageRender = (id: string, phase: string, ms: number) => phase === "mount" && console.log(`[perf] ${id} mount ${ms.toFixed(1)} ms`);
+
+/** One printed page: 15 rows (8 on pages 1 and 2, centered), lines justified edge to edge. */
+export const MushafPage = memo(function MushafPage({ page, frame, c, onMistake }: { page: number; frame: Frame; c: Palette; onMistake: (g: number) => void }) {
+  const lines = quran.layout.pages[page - 1].lines;
+  const padX = frame.width * 0.04;
+  const footer = 24;
+  const rowH = (frame.height - frame.top - frame.bottom - footer - 8) / ROWS;
+  const size = Math.min((frame.width - 2 * padX) * SIZE_PER_WIDTH, rowH * 0.56);
+  const { t } = useI18n();
+  const ink: Ink = useMemo(() => ({ size, lineHeight: rowH, c, onMistake, hiddenMistake: t.hiddenMistake, noteHint: t.noteHint }), [size, rowH, c, onMistake, t.hiddenMistake, t.noteHint]);
+  return (
+    <View style={{ width: frame.width, height: frame.height, backgroundColor: c.paper, paddingTop: frame.top + 4, paddingBottom: frame.bottom, paddingHorizontal: padX }}>
+      <View style={[styles.body, lines.length < ROWS && styles.short]}>
+        {lines.map((line, i) =>
+          line.kind === "surah" ? (
+            <SurahHeader key={i} surah={line.surah} size={size} height={rowH} c={c} />
+          ) : line.kind === "basmala" ? (
+            <Basmala key={i} size={size} height={rowH} c={c} />
+          ) : (
+            <JustifiedLine key={i} tokens={line.tokens} ink={ink} width={frame.width - 2 * padX} height={rowH} centered={line.centered} />
+          ),
+        )}
+      </View>
+      <Text style={[styles.folio, { color: c.muted, height: footer, lineHeight: footer }]}>{arabicDigits(page)}</Text>
+    </View>
+  );
+});
+
+/** Pinch to zoom (1-3x), pan while zoomed, double tap to reset, single tap for the chrome. */
+function Zoomable({ width, height, onTap, onZoom, children }: { width: number; height: number; onTap: () => void; onZoom: (on: boolean) => void; children: React.ReactNode }) {
+  const scale = useSharedValue(1);
+  const base = useSharedValue(1);
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  const startX = useSharedValue(0);
+  const startY = useSharedValue(0);
+  const [zoomed, setZoomed] = useState(false);
+  const report = (on: boolean) => {
+    setZoomed(on);
+    onZoom(on);
+  };
+  const clampX = (v: number, s: number) => {
+    "worklet";
+    const m = (width * (s - 1)) / 2;
+    return Math.min(m, Math.max(-m, v));
+  };
+  const clampY = (v: number, s: number) => {
+    "worklet";
+    const m = (height * (s - 1)) / 2;
+    return Math.min(m, Math.max(-m, v));
+  };
+  const reset = () => {
+    "worklet";
+    scale.set(withTiming(1, { duration: 160 }));
+    base.set(1);
+    x.set(withTiming(0, { duration: 160 }));
+    y.set(withTiming(0, { duration: 160 }));
+    scheduleOnRN(report, false);
+  };
+  const pinch = usePinchGesture({
+    onUpdate: (e) => {
+      scale.set(Math.min(3, Math.max(1, base.get() * e.scale)));
+      x.set(clampX(x.get(), scale.get()));
+      y.set(clampY(y.get(), scale.get()));
+    },
+    onDeactivate: () => {
+      if (scale.get() < 1.05) return reset();
+      base.set(scale.get());
+      scheduleOnRN(report, true);
+    },
+  });
+  const pan = usePanGesture({
+    enabled: zoomed,
+    onActivate: () => {
+      startX.set(x.get());
+      startY.set(y.get());
+    },
+    onUpdate: (e) => {
+      x.set(clampX(startX.get() + e.translationX, scale.get()));
+      y.set(clampY(startY.get() + e.translationY, scale.get()));
+    },
+  });
+  // Only listen for double-tap while zoomed: otherwise every single tap waits for RNGH's double-tap timeout before toggling chrome.
+  const double = useTapGesture({ numberOfTaps: 2, enabled: zoomed, maxDelay: 250, maxDistance: 10, onDeactivate: (e) => !e.canceled && reset() });
+  // A tap that moves is a swipe. Without a limit a quick flick counted as a tap, and the tap taking the touch left the
+  // pager without the finger-up it snaps on, stopped between pages.
+  const single = useTapGesture({ runOnJS: true, maxDistance: 10, onDeactivate: (e) => !e.canceled && onTap() });
+  const gesture = useSimultaneousGestures(pinch, pan, useExclusiveGestures(double, single));
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }, { translateY: y.get() }, { scale: scale.get() }] }));
+  return (
+    <GestureDetector gesture={gesture}>
+      <Animated.View style={[{ width, height, overflow: "hidden" }, style]}>{children}</Animated.View>
+    </GestureDetector>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: { flex: 1 },
+  short: { justifyContent: "center" },
+  folio: { textAlign: "center", fontSize: 13, fontVariant: ["tabular-nums"] },
+});
