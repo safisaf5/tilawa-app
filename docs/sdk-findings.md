@@ -54,7 +54,7 @@ When a reader goes back and repeats a word the checker confirmed as wrong, no ne
 
 ## 10. Starting on the next surah raises mistakes on the declared one
 
-Declare Al-Kāfirūn (109:1–6), recite An-Naṣr (110:1–3), and the checker reports mistakes on 109 before the tracker locks on 110. The app starts a new session at the first locked āyah and drops the first session's findings.
+Declare Al-Kāfirūn (109:1–6), recite An-Naṣr (110:1–3), and the checker reports mistakes on 109 before the tracker locks on 110. So the app shows no finding before the first lock. A lock on the declared passage lets the held ones through. A lock anywhere else drops them and starts a new session at the locked āyah, with the last 15 seconds of audio, so the opening words count as said.
 
 ## 11. Pronunciation Mode flags some correct words
 

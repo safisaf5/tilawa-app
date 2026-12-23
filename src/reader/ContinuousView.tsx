@@ -14,7 +14,7 @@ import { useI18n } from "../ui/i18n";
 import type { Palette } from "../ui/theme";
 import { Basmala, SurahHeader, Tokens } from "./lines";
 import type { Ink } from "./lines";
-import { setFollower, setRevealer } from "./follow";
+import { inView, offsetOf, setFollower, setRevealer } from "./follow";
 import type { Frame, PagerHandle } from "./PageView";
 
 const GROW = 4;
@@ -54,6 +54,7 @@ export const ContinuousView = memo(
     }, [range]);
     const startAt = (p: number) => {
       setRange([p, Math.min(quran.pageCount, p + GROW)]);
+      onPage(p);
       list.current?.scrollToOffset({ offset: 0, animated: false });
     };
     useImperativeHandle(ref, () => ({
@@ -67,17 +68,18 @@ export const ContinuousView = memo(
     }));
     // The current word reports where it is; keep it in the upper part of the screen.
     useEffect(() => {
-      setFollower((y) => {
-        if (y >= frame.top + 60 && y <= frame.height * 0.6) return;
-        list.current?.scrollToOffset({ offset: Math.max(0, scrollY.current + y - frame.height * 0.3), animated: true });
-      });
+      setFollower((word) =>
+        word.measureInWindow((_x, y) => {
+          if (!inView(y, frame)) list.current?.scrollToOffset({ offset: offsetOf(scrollY.current + y, frame), animated: true });
+        }),
+      );
       // A word the summary sent the reader to: measured within the list's content, so the scroll it lands on doesn't
       // depend on where the list was when the word got there. It lands at once, like the jump to its page: animated, it
       // stopped short of the word on Android, as the list loaded the pages before it.
       setRevealer((word) => {
         const content = list.current?.getScrollResponder()?.getInnerViewRef();
         if (!content) return;
-        word.measureLayout(content, (_x, y) => list.current?.scrollToOffset({ offset: Math.max(0, y - frame.height * 0.3), animated: false }));
+        word.measureLayout(content, (_x, y) => list.current?.scrollToOffset({ offset: offsetOf(y, frame), animated: false }));
       });
       return () => {
         setFollower(null);
@@ -88,9 +90,13 @@ export const ContinuousView = memo(
     useEffect(() => {
       onPageRef.current = onPage;
     }, [onPage]);
+    // Pages before the first load once it shows: added while the list is still mounting, they pushed the reader back.
+    const [shown, setShown] = useState(false);
     const [viewable] = useState(() => ({ viewableItems }: { viewableItems: { item?: number }[] }) => {
       const first = viewableItems[0]?.item;
-      if (first) onPageRef.current(first);
+      if (!first) return;
+      setShown(true);
+      onPageRef.current(first);
     });
     const { t } = useI18n();
     const ink: Ink = useMemo(
@@ -109,7 +115,7 @@ export const ContinuousView = memo(
         keyExtractor={String}
         renderItem={renderItem}
         onEndReached={onEndReached}
-        onStartReached={onStartReached}
+        onStartReached={shown ? onStartReached : undefined}
         onEndReachedThreshold={1.5}
         onStartReachedThreshold={0.5}
         maintainVisibleContentPosition={{ minIndexForVisible: 0 }}

@@ -60,6 +60,10 @@ npm test
 npm run verify:quran
 ```
 
+## Page turns on iOS
+
+`package.json` turns on Reanimated's `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS`. Without it the page beneath a turn, and the turn's shadow, fall behind the finger while the next page mounts. It is a build-time flag: run `pod install` after changing it.
+
 ## Before you publish your own app
 
 - Change `name`, `slug`, `scheme`, `ios.bundleIdentifier` and `android.package` in `app.json`.

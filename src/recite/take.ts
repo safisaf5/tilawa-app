@@ -4,8 +4,9 @@
  * that range ends. Before the first lock only, if the tracker stays lost (e.g. the reader began on another page), it
  * falls back to free recitation to find their spot and immediately hands back to memorization once locked; after
  * locking, it stays in memorization mode until stopped. A first lock off the declared passage (the reader began on a
- * later surah of the page) re-anchors it there, dropping the first session's findings. Each handover gives the new session the audio the old one
- * hadn't placed yet.
+ * later surah of the page) re-anchors it there. Until that first lock nobody knows what is being recited, so checker
+ * events wait for it: a lock on the passage lets them through, any other drops them. The session anchored by the first
+ * lock hears the take from its opening words; every later one, only the audio the old one hadn't placed yet.
  *
  * One owner runs every lifecycle operation (start, pause, resume, stop, fail) one at a time, along the edges of
  * `LIFECYCLE`; an operation with no edge from the current phase is dropped. Stop, pause and failure cancel a startup
@@ -33,6 +34,8 @@ import type { Clip } from "./tape";
 const LOST_MS = 4000;
 /** The most audio a new session is handed from the one it replaces. */
 const HANDOFF_MS = 3000;
+/** The most of the take's opening the session anchored by the first lock is handed: about 3 s of work on a phone. */
+const OPENING_MS = 15_000;
 /** The longest Stop waits for the sessions to place the audio they were handed, before it drops them. */
 const DRAIN_MS = 5000;
 /** The only rate the take, its sessions and its tape take audio at. */
@@ -320,6 +323,8 @@ function begin({ quran, page, sound, teacher, debug, source = microphone({ sound
   let lostSince: number | null = null;
   /** True once the take has locked onto a passage: free recitation fallback only applies before the first lock. */
   let lockedOnce = false;
+  /** Shows the live session's checker events held back until the first lock. */
+  let held: (() => void)[] = [];
   /** The listen that holds the mic: from the moment it starts the source, even part-started, to its release. */
   let holder: Flight | null = null;
   /** Set once the take has ended or failed: no more sessions, and no more handovers. */
@@ -368,8 +373,12 @@ function begin({ quran, page, sound, teacher, debug, source = microphone({ sound
       // Once a session is retired, only its checker verdicts still count.
       if (e.type === "position" && live !== me) return;
       const a = actionOf(e, quran.gOf, session.id, passage);
-      if (a) reciteStore.dispatch(a);
-      if (a?.type === "checker" && a.event.state === "confirmed") onConfirmed?.(`${session.id}:${a.event.id}`);
+      const show = () => {
+        if (a) reciteStore.dispatch(a);
+        if (a?.type === "checker" && a.event.state === "confirmed") onConfirmed?.(`${session.id}:${a.event.id}`);
+      };
+      if (a?.type === "checker" && !lockedOnce) return void held.push(show);
+      show();
       if (e.type === "position" && live === me) watch(e.state, e.timeMs, a);
     });
     live = me;
@@ -405,8 +414,9 @@ function begin({ quran, page, sound, teacher, debug, source = microphone({ sound
     );
   };
 
-  /** Drops a session that was checking the wrong passage, with every finding it made: none of them are the reader's. */
+  /** Drops a session that never had the reader's passage, with every finding it made: none of them are the reader's. */
   const discard = (l: Live) => {
+    held = [];
     tape.leave(l.session);
     l.unsubscribe();
     l.session.dispose();
@@ -421,15 +431,9 @@ function begin({ quran, page, sound, teacher, debug, source = microphone({ sound
     return { session: engine.startMemorization({ surah, fromAyah, toAyah: s.ayahs }, policy), passage: [first.g0, quran.ayahEndG(last)] as const };
   };
 
-  /**
-   * Retires the live session at its event time `atMs` and makes `next` live. The audio pushed to the old session after
-   * that moment (its lag, up to HANDOFF_MS) goes to `next` first, so the words there are recognized by the new session.
-   */
-  const handOver = (atMs: number, next: { session: TilawaSession; passage?: readonly [number, number] }, drop = false) => {
-    const old = live!;
-    if (drop) discard(old);
-    else retire(old);
-    const from = Math.max(old.at + atMs, tape.endMs - HANDOFF_MS);
+  /** Ends the live session with `end` and makes `next` live, handing it the take's audio from take ms `from`. */
+  const handOver = (next: { session: TilawaSession; passage?: readonly [number, number] }, from: number, end: (l: Live) => void) => {
+    end(live!);
     const l = attach(next.session, next.passage, from);
     const carried = tape.since(from);
     if (carried.length) push(l, carried);
@@ -438,11 +442,13 @@ function begin({ quran, page, sound, teacher, debug, source = microphone({ sound
   const watch = (state: string, timeMs: number, a: ReciteAction | null) => {
     if (!live || closing) return;
     const old = live;
+    // The audio pushed to the old session after this event (its lag, up to HANDOFF_MS).
+    const unplaced = Math.max(old.at + timeMs, tape.endMs - HANDOFF_MS);
     if (state === "lost") lostSince ??= timeMs;
     else lostSince = null;
     if (!lockedOnce && old.session.mode === "memorization" && lostSince !== null && timeMs - lostSince >= LOST_MS) {
       lostSince = null;
-      handOver(timeMs, { session: engine.startFreeRecitation(policy) });
+      handOver({ session: engine.startFreeRecitation(policy) }, unplaced, discard);
       if (__DEV__) console.log("[tilawa] lost at start: free recitation takes over");
       return;
     }
@@ -457,18 +463,21 @@ function begin({ quran, page, sound, teacher, debug, source = microphone({ sound
         const s = quran.surahs[ay.s - 1];
         const endOfSurah = quran.ayahEndG(quran.ayahAt(ay.s, s.ayahs)!);
         if (a.g === endOfSurah) {
-          if (ay.s < quran.surahs.length) handOver(timeMs, memorization(ay.s + 1, 1), !!off);
+          if (ay.s < quran.surahs.length) handOver(memorization(ay.s + 1, 1), unplaced, discard);
         } else {
-          handOver(timeMs, memorization(ay.s, ay.a), !!off);
+          // The lock comes a few words in: from the opening, the words before it count as said.
+          handOver(memorization(ay.s, ay.a), Math.max(0, tape.endMs - OPENING_MS), discard);
         }
         if (__DEV__) console.log(`[tilawa] ${off ? "off-passage" : "free"} lock at ${ay.s}:${ay.a}: handed over to memorization`);
         return;
       }
+      for (const show of held) show();
+      held = [];
       // The passage ran to its surah's last word: roll on into the next surah.
       if (old.passage && a.g === old.passage[1]) {
         const next = quran.ayahOfG(a.g).s + 1;
         if (next > quran.surahs.length) return;
-        handOver(timeMs, memorization(next, 1));
+        handOver(memorization(next, 1), unplaced, retire);
         if (__DEV__) console.log(`[tilawa] rolled on into surah ${next}`);
       }
     }

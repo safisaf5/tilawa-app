@@ -289,6 +289,16 @@ test("a word the summary sends the view to is flagged until it gets there, and a
   expect(run([{ type: "start", at: 1 }], s).reveal).toBeUndefined();
 });
 
+test("the word the summary's card is about stays boxed once the view is there, until the card closes", () => {
+  const s = run([{ type: "start", at: 0 }, { type: "point", g: 12 }, { type: "reveal", g: 12 }, { type: "reveal" }]);
+  expect(wordFlags(s, 12) & W.pointed).toBeTruthy();
+  expect(wordFlags(s, 12, true) & W.pointed).toBeFalsy();
+  const next = run([{ type: "point", g: 40 }], s);
+  expect([wordFlags(next, 12) & W.pointed, wordFlags(next, 40) & W.pointed]).toEqual([0, W.pointed]);
+  expect(run([{ type: "point" }], next).pointed).toBeUndefined();
+  expect(run([{ type: "start", at: 1 }], next).pointed).toBeUndefined();
+});
+
 describe("mistake alerts", () => {
   const owed = (id: string, extra: Partial<CheckerEvent> = {}) => checker(id, "suspected", { errorClass: "omitted_word", ...extra });
   const at = (event: CheckerEvent, g = 7): ReciteAction => ({ type: "checker", sessionId: "s", event, g });

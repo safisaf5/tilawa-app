@@ -78,5 +78,10 @@
     "setupFiles": [
       "<rootDir>/jest.setup.js"
     ]
+  },
+  "reanimated": {
+    "staticFeatureFlags": {
+      "IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS": true
+    }
   }
 }

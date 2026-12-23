@@ -180,6 +180,7 @@ export default function Reader() {
     reciteStore.dispatch({ type: "reveal", g: next.g });
     pager.current?.jump(quran.pageOfG(next.g));
   }, []);
+  useEffect(() => reciteStore.dispatch({ type: "point", g: marks?.g }), [marks]);
   const onSurahs = useCallback(() => router.push("/surahs"), []);
   const onProgress = useCallback(() => router.push("/progress"), []);
   const onSettings = useCallback(() => router.push("/settings"), []);
@@ -204,7 +205,8 @@ export default function Reader() {
       {mode === "continuous" ? (
         <ContinuousView key="continuous" ref={pager} page={page} frame={scrollFrame} size={fontSize} c={c} onPage={setPage} onTap={toggleChrome} onMistake={openMistake} />
       ) : (
-        <PageView key="page" ref={pager} page={page} frame={frame} cover={cover} c={c} onPage={setPage} onTap={toggleChrome} onMistake={openMistake} />
+        // A new width (the iPad turned) starts the pager again at its page: its scroll offset belongs to the old width.
+        <PageView key={`page ${width}`} ref={pager} page={page} frame={frame} cover={cover} c={c} onPage={setPage} onTap={toggleChrome} onMistake={openMistake} />
       )}
       {/* Scrolled text never shows under the status bar. */}
       <View style={[styles.statusBar, { height: insets.top, backgroundColor: c.paper }]} pointerEvents="none" />

@@ -67,6 +67,8 @@ export type ReciteState = {
   ahead?: [number, number];
   /** A marked word the reader was sent to from the summary, until that word scrolls itself into view. */
   reveal?: number;
+  /** The marked word the summary's card is about, boxed while that card is up. */
+  pointed?: number;
   /** The latest memorization mistake to show for the first time, until the reader has been told (a card, a haptic). */
   alert?: { id: string; g: number };
   /** This take holds the reader at each mistake (Teacher mode was on when it started). */
@@ -93,6 +95,8 @@ export type ReciteAction =
   | { type: "hide"; on: boolean }
   /** Send the view to word `g`; without `g`, the word got there. */
   | { type: "reveal"; g?: number }
+  /** The summary's card is about word `g`; without `g`, it has closed. */
+  | { type: "point"; g?: number }
   /** The reader has been told about the latest mistake. */
   | { type: "alert" }
   /** The held attempt has played back: the app listens for the retry. */
@@ -261,6 +265,8 @@ export function reduce(s: ReciteState, a: ReciteAction): ReciteState {
       return a.on === s.hide ? s : { ...s, hide: a.on };
     case "reveal":
       return a.g === s.reveal ? s : { ...s, reveal: a.g };
+    case "point":
+      return a.g === s.pointed ? s : { ...s, pointed: a.g };
     case "alert":
       return s.alert ? { ...s, alert: undefined } : s;
     case "heard":
@@ -279,7 +285,7 @@ export function reduce(s: ReciteState, a: ReciteAction): ReciteState {
  * What one word shows, as bit flags, so a word re-renders only when its own flags change. `uncovered` is a word hide
  * mode would hide, shown because it carries a memorization mistake: the reader sees what they missed.
  */
-export const W = { current: 1, said: 2, hint: 4, mistake: 8, hidden: 16, note: 32, reveal: 64, uncovered: 128 } as const;
+export const W = { current: 1, said: 2, hint: 4, mistake: 8, hidden: 16, note: 32, reveal: 64, uncovered: 128, pointed: 256 } as const;
 
 /** The shown, undisputed finding at `g`, if any: a memorization mistake before a pronunciation note. */
 export function mistakeAt(s: ReciteState, g: number): Mistake | undefined {
@@ -302,6 +308,7 @@ export function wordFlags(s: ReciteState, g: number, marker = false): number {
   if (m) f |= isPronunciation(m.errorClass) ? W.note : W.mistake;
   if (s.hide && !(f & (W.current | W.said | W.hint))) f |= f & W.mistake ? W.uncovered : W.hidden;
   if (s.reveal === g) f |= W.reveal;
+  if (s.pointed === g) f |= W.pointed;
   return f;
 }
 

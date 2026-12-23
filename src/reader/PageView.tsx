@@ -1,8 +1,10 @@
 /**
- * Page mode: the 604 Madani pages, each filling the screen width with its exact printed lines. Pages run right to
- * left (page 1 on the right), pinch to zoom, and the list follows the reciter to the page of the current word.
+ * Page mode: the 604 Madani pages, each filling the screen width with its exact printed lines. On a screen wider than
+ * it is tall (an iPad on its side) the text keeps that width and the page scrolls. Pages run right to left (page 1
+ * on the right), pinch to zoom, and the list follows the reciter to the page of the current word.
  */
 import { forwardRef, memo, Profiler, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import type { ComponentRef } from "react";
 import { FlatList, I18nManager, ScrollView, StyleSheet, Text, View } from "react-native";
 import { GestureDetector, useExclusiveGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
@@ -14,10 +16,13 @@ import { useReducedMotion } from "../ui/motion";
 import { Curl, Leaf, Spine } from "./PageTurn";
 import { Basmala, JustifiedLine, SurahHeader } from "./lines";
 import type { Ink } from "./lines";
+import { inView, offsetOf, setFollower, setRevealer } from "./follow";
 import { useI18n } from "../ui/i18n";
 
 /** A printed line is 16 font sizes wide, as QUL sets DigitalKhatt's 1421H pages; JustifiedLine narrows the tight ones. */
 const SIZE_PER_WIDTH = 1 / 16;
+/** Font size as a share of the row height. */
+const SIZE_PER_ROW = 0.56;
 const ROWS = 15;
 const PAGES = Array.from({ length: quran.pageCount }, (_, i) => i + 1);
 
@@ -66,14 +71,40 @@ export const PageView = memo(
     const x = rtl ? e.contentSize.width - e.layoutMeasurement.width - e.contentOffset.x : e.contentOffset.x;
     p.set(x / e.layoutMeasurement.width);
   });
+  // A scrolling page keeps the current word in view, and lands on a word the summary sent the reader to.
+  const scrolls = cover > 0 || isWide(frame);
+  const scrollers = useRef(new Map<number, ComponentRef<typeof ScrollView>>());
+  useEffect(() => {
+    if (!scrolls) return;
+    const scrollTo = (word: ComponentRef<typeof View>, g: number, animated: boolean) => {
+      const scroller = scrollers.current.get(quran.pageOfG(g));
+      const content = scroller?.getInnerViewRef();
+      if (content) word.measureLayout(content, (_x, y) => scroller?.scrollTo({ y: offsetOf(y, frame), animated }));
+    };
+    setFollower((word, g) => word.measureInWindow((_x, y) => !inView(y, frame) && scrollTo(word, g, true)));
+    setRevealer((word, g) => scrollTo(word, g, false));
+    return () => {
+      setFollower(null);
+      setRevealer(null);
+    };
+  }, [scrolls, frame]);
   // Reduce Motion: the plain slide.
   const still = useReducedMotion();
   const render = useCallback(
     ({ item }: { item: number }) => (
       <Leaf index={item - 1} p={p} count={PAGES.length} width={frame.width} height={frame.height} still={still}>
         <Zoomable width={frame.width} height={frame.height} onTap={onTap} onZoom={setZoomed}>
-          {cover ? (
-            <ScrollView style={{ height: frame.height }} contentContainerStyle={{ paddingBottom: cover }} showsVerticalScrollIndicator={false}>
+          {scrolls ? (
+            <ScrollView
+              ref={(view) => {
+                if (view) scrollers.current.set(item, view);
+                return () => void scrollers.current.delete(item);
+              }}
+              scrollEnabled={!zoomed}
+              style={{ height: frame.height }}
+              contentContainerStyle={{ paddingBottom: cover }}
+              showsVerticalScrollIndicator={false}
+            >
               <MushafPage page={item} frame={frame} c={c} onMistake={onMistake} />
             </ScrollView>
           ) : __DEV__ ? (
@@ -86,7 +117,7 @@ export const PageView = memo(
         </Zoomable>
       </Leaf>
     ),
-    [frame, cover, c, onTap, onMistake, p, still],
+    [frame, cover, scrolls, zoomed, c, onTap, onMistake, p, still],
   );
   return (
     <View style={{ width: frame.width, height: frame.height, overflow: "hidden" }}>
@@ -125,17 +156,31 @@ export const PageView = memo(
 /** Dev only: how long a page takes to render (React's own measure), to spot slow pages while swiping. */
 const logPageRender = (id: string, phase: string, ms: number) => phase === "mount" && console.log(`[perf] ${id} mount ${ms.toFixed(1)} ms`);
 
+const isWide = (frame: Frame) => frame.width > frame.height;
+
+/**
+ * A page's text size, row height and full height. Upright, the whole page fits the screen. On a wide screen that would
+ * set small words far apart, so the text fills the width and the page grows taller than the screen.
+ */
+export function pageMetrics(frame: Frame, lines: number) {
+  const padX = frame.width * 0.04;
+  const width = frame.width - 2 * padX;
+  const footer = 24;
+  const around = frame.top + frame.bottom + footer + 8;
+  const widest = width * SIZE_PER_WIDTH;
+  const wide = isWide(frame);
+  const rowH = wide ? widest / SIZE_PER_ROW : (frame.height - around) / ROWS;
+  return { padX, width, footer, rowH, size: Math.min(widest, rowH * SIZE_PER_ROW), height: wide ? Math.max(frame.height, lines * rowH + around) : frame.height };
+}
+
 /** One printed page: 15 rows (8 on pages 1 and 2, centered), lines justified edge to edge. */
 export const MushafPage = memo(function MushafPage({ page, frame, c, onMistake }: { page: number; frame: Frame; c: Palette; onMistake: (g: number) => void }) {
   const lines = quran.layout.pages[page - 1].lines;
-  const padX = frame.width * 0.04;
-  const footer = 24;
-  const rowH = (frame.height - frame.top - frame.bottom - footer - 8) / ROWS;
-  const size = Math.min((frame.width - 2 * padX) * SIZE_PER_WIDTH, rowH * 0.56);
+  const { padX, width, footer, rowH, size, height } = pageMetrics(frame, lines.length);
   const { t } = useI18n();
   const ink: Ink = useMemo(() => ({ size, lineHeight: rowH, c, onMistake, hiddenMistake: t.hiddenMistake, noteHint: t.noteHint }), [size, rowH, c, onMistake, t.hiddenMistake, t.noteHint]);
   return (
-    <View style={{ width: frame.width, height: frame.height, backgroundColor: c.paper, paddingTop: frame.top + 4, paddingBottom: frame.bottom, paddingHorizontal: padX }}>
+    <View style={{ width: frame.width, height, backgroundColor: c.paper, paddingTop: frame.top + 4, paddingBottom: frame.bottom, paddingHorizontal: padX }}>
       <View style={[styles.body, lines.length < ROWS && styles.short]}>
         {lines.map((line, i) =>
           line.kind === "surah" ? (
@@ -143,7 +188,7 @@ export const MushafPage = memo(function MushafPage({ page, frame, c, onMistake }
           ) : line.kind === "basmala" ? (
             <Basmala key={i} size={size} height={rowH} c={c} />
           ) : (
-            <JustifiedLine key={i} tokens={line.tokens} ink={ink} width={frame.width - 2 * padX} height={rowH} centered={line.centered} />
+            <JustifiedLine key={i} tokens={line.tokens} ink={ink} width={width} height={rowH} centered={line.centered} />
           ),
         )}
       </View>

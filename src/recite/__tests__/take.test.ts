@@ -596,6 +596,7 @@ describe("reports cut from the take", () => {
 
   test("a mistake 5:15 in is reported with the audio around it", async () => {
     await listening();
+    sessions[0].emit(locked(word(1, 1, 1), 0));
     source.feed(316_000);
     sessions[0].emit(confirmed("1", 315_000, word(1, 2, 2)));
     await take.stopTake();
@@ -607,6 +608,7 @@ describe("reports cut from the take", () => {
 
   test("a mistake's clip runs from 10 s before it was first suspected to 5 s after it was confirmed", async () => {
     await listening();
+    sessions[0].emit(locked(word(1, 1, 1), 0));
     source.feed(40_000);
     sessions[0].emit({ ...confirmed("1", 19_000, word(1, 2, 2)), state: "suspected" } as EngineEvent);
     sessions[0].emit(confirmed("1", 33_000, word(1, 2, 2)));
@@ -619,6 +621,7 @@ describe("reports cut from the take", () => {
 
   test("a mistake whose moment has left the 5-minute tape has no audio to send", async () => {
     await listening();
+    sessions[0].emit(locked(word(1, 1, 1), 0));
     source.feed(10_000);
     sessions[0].emit(confirmed("1", 9_000, word(1, 2, 2)));
     // 5:12 in, the tape starts at 0:12: only the 3 s after the mistake would be left, not the mistake itself.
@@ -630,6 +633,7 @@ describe("reports cut from the take", () => {
 
   test("a report about a mistake comes from the session that owns it, with that session's checker id", async () => {
     await listening();
+    sessions[0].emit(locked(word(1, 1, 1), 0));
     source.feed(2_000);
     sessions[0].emit(confirmed("1", 1_500, word(1, 2, 2)));
     await rollOver(2_000);
@@ -780,6 +784,44 @@ describe("a take that begins on a later surah of the page", () => {
     // A later verdict from the dropped session never arrives.
     sessions[0].emit({ type: "checker", v: 1, id: "1", timeMs: 18_560, state: "confirmed", errorClass: "wrong_word", location: word(109, 1, 2), confidence: 0.9 });
     expect(store.get().mistakes.size).toBe(0);
+    await take.stopTake();
+  });
+
+  test("nothing is marked before the first lock: a lock on the passage shows what was held, one off it drops it", async () => {
+    const wrong = (id: string, at: WordRef, timeMs: number, state = "suspected") =>
+      ({ type: "checker", v: 1, id, timeMs, state, errorClass: "wrong_word", location: at, confidence: 0.9 }) as EngineEvent;
+    const confirmed: string[] = [];
+    const started = take.startTake({ quran, page: 603, source, onConfirmed: (id) => confirmed.push(id) }).catch(() => {});
+    await settle();
+    source.starts[0].resolve();
+    await started;
+    sessions[0].emit(wrong("1", word(109, 1, 2), 900));
+    sessions[0].emit(wrong("1", word(109, 1, 2), 950, "confirmed"));
+    expect(store.get().mistakes.size).toBe(0);
+    expect(confirmed).toEqual([]);
+    sessions[0].emit(locked(word(109, 1, 3), 1_000));
+    expect(store.get().mistakes.size).toBe(1);
+    expect(confirmed).toEqual([`${sessions[0].id}:1`]);
+    sessions[0].emit(wrong("2", word(109, 2, 1), 2_000));
+    expect(store.get().mistakes.size).toBe(2);
+    await take.stopTake();
+  });
+
+  test("the session that takes over hears the take from its start, so the opening words count", async () => {
+    const started = take.startTake({ quran, page: 603, source }).catch(() => {});
+    await settle();
+    source.starts[0].resolve();
+    await started;
+    source.feed(6_000);
+    sessions[0].emit(locked(word(110, 1, 4), 5_900));
+    await settle();
+    expect(sessions[1].now()).toBe(6_000);
+    // The next surah's session is handed only what the last one hadn't placed, as on any rollover.
+    source.feed(4_000);
+    sessions[1].emit(locked(word(110, 3, 7), 9_900));
+    await settle();
+    expect(sessions[2]).toMatchObject({ passage: { surah: 111, fromAyah: 1 } });
+    expect(sessions[2].now()).toBe(100);
     await take.stopTake();
   });
 

@@ -13,10 +13,12 @@ const folios = () => screen.getAllByText(/^[٠-٩]+$/).map((e) => e.props.childr
 test("an explicit jump lands on its page even when that page is already loaded", async () => {
   const pager = createRef<PagerHandle>();
   const noop = () => {};
+  const onPage = jest.fn();
   await render(
-    <ContinuousView ref={pager} page={10} frame={{ width: 400, height: 800, top: 0, bottom: 0 }} size={28} c={palettes.light} onPage={noop} onTap={noop} onMistake={noop} />,
+    <ContinuousView ref={pager} page={10} frame={{ width: 400, height: 800, top: 0, bottom: 0 }} size={28} c={palettes.light} onPage={onPage} onTap={noop} onMistake={noop} />,
   );
   expect(folios()[0]).toBe(arabicDigits(10));
   await act(async () => pager.current!.jump(12));
   expect(folios()[0]).toBe(arabicDigits(12));
+  expect(onPage).toHaveBeenLastCalledWith(12);
 });

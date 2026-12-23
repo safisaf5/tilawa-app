@@ -61,14 +61,14 @@ export const Word = memo(function Word({ g, text, marker, size, lineHeight, c, o
   const revealed = (f & W.reveal) !== 0;
   const box = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
-    if (current) box.current?.measureInWindow((_x: number, y: number) => follow(y));
-  }, [current]);
+    if (current && box.current) follow(box.current, g);
+  }, [current, g]);
   // Sent here from the summary: scroll to this word once, so a later scroll past it leaves the view alone.
   useEffect(() => {
     if (!revealed || !box.current) return;
-    reveal(box.current);
+    reveal(box.current, g);
     reciteStore.dispatch({ type: "reveal" });
-  }, [revealed]);
+  }, [revealed, g]);
   const pad = size * 0.06;
   const android = Platform.OS === "android";
   const guardWidth = android ? size * GUARD_WIDTH : 0;
@@ -90,6 +90,9 @@ export const Word = memo(function Word({ g, text, marker, size, lineHeight, c, o
           exiting={motion.reduced ? undefined : FadeOut.duration(150)}
           style={[StyleSheet.absoluteFill, styles.box, { backgroundColor: c.lit }]}
         />
+      ) : null}
+      {f & W.pointed ? (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.box, styles.pointed, { borderColor: note ? c.note : c.checker }]} />
       ) : null}
       <Animated.Text
         onPress={mistake && onMistake ? () => onMistake(g) : undefined}
@@ -165,6 +168,7 @@ export function Underline({ kind, color, size }: { kind: "wave" | "line" | "dots
 
 const styles = StyleSheet.create({
   box: { borderRadius: 7 },
+  pointed: { borderWidth: 2 },
   text: { fontFamily: fonts.quran, textAlign: "center" },
   under: { position: "absolute", left: "8%", right: "8%" },
 });
