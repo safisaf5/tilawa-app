@@ -51,8 +51,10 @@ const pages = new Map<number, { results: ReadonlyMap<number, Result[]>; levels: 
 /** The same for every page without marks, so a change elsewhere doesn't re-render it. */
 const NONE: ReadonlyMap<number, Level> = new Map();
 const NO_RESULTS: Result[] = [];
+let repeating: Repeat[] | undefined;
 const changed = () => {
   pages.clear();
+  repeating = undefined;
   for (const l of listeners) l();
 };
 const subscribe = (l: () => void) => {
@@ -106,6 +108,25 @@ export function pageHistory(page: number): Map<number, Result[]> {
   return new Map(words.map((of, i) => [first + i, of] as const).filter(([, of]) => of.some((r) => r.error)));
 }
 
+/** Words in a row that keep going wrong together: a word, or a passage skipped each time. */
+export type Repeat = { from: number; to: number; missed: number; sessions: number; level: Level };
+
+/** The mistakes that keep coming back: words still marked and missed in two sessions or more, the strongest first. */
+export function repeats(): Repeat[] {
+  const missed = db.getAllSync<Row>("SELECT DISTINCT from_g FROM recall WHERE error IS NOT NULL ORDER BY from_g");
+  const out: Repeat[] = [];
+  for (const page of new Set(missed.map((r) => quran.pageOfG(r.from_g))))
+    for (const [g, results] of pageHistory(page)) {
+      const misses = missesOf(results);
+      const [times, level] = [misses.filter(Boolean).length, levelOf(misses)];
+      if (times < 2 || !level) continue;
+      const last = out[out.length - 1];
+      if (last?.to === g - 1 && last.missed === times && last.sessions === results.length && last.level === level) last.to = g;
+      else out.push({ from: g, to: g, missed: times, sessions: results.length, level });
+    }
+  return out.sort((a, b) => b.level - a.level || b.missed - a.missed || a.from - b.from);
+}
+
 export const missesOf = (results: Result[]) => results.map((r) => !!r.error);
 
 function read(page: number) {
@@ -131,3 +152,6 @@ export const usePageLevels = (page: number) => useSyncExternalStore(subscribe, (
 
 /** A word's latest results, latest first; empty for one never missed, and for no word. */
 export const useWordHistory = (g: number | null) => useSyncExternalStore(subscribe, () => (g === null ? undefined : read(quran.pageOfG(g)).results.get(g)) ?? NO_RESULTS);
+
+/** `repeats`, re-rendering when the history changes. */
+export const useRepeats = () => useSyncExternalStore(subscribe, () => (repeating ??= repeats()));

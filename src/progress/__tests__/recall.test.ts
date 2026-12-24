@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- each launch loads the database module afresh */
 import { DatabaseSync } from "node:sqlite";
 import { quran } from "../../quran/data";
-import { forgetMiss, levelOf, missesOf, pageLevels, pageHistory, saveRecall, SESSIONS, toClear } from "../recall";
+import { forgetMiss, levelOf, missesOf, pageHistory, pageLevels, repeats, saveRecall, SESSIONS, toClear } from "../recall";
 
 const right = false;
 const missed = true;
@@ -72,6 +72,23 @@ test("a missed word keeps its mark however often the rest of its page is recited
   saveRecall(30, { right: words(a, b - 1), missed: [{ from: b, to: b, error: "wrong_word" }] });
   for (let at = 31; at < 31 + 2 * SESSIONS; at++) saveRecall(at, { right: words(a, a + 20), missed: [] });
   expect([...pageLevels(400)]).toEqual([[b, 2]]);
+});
+
+test("mistakes that keep coming back: missed twice or more and still marked, passages whole, the strongest first", () => {
+  const [a, b] = quran.pageRange(300);
+  const skip = { from: b - 1, to: b + 2, error: "skipped_passage" as const };
+  const word = (g: number) => ({ from: g, to: g, error: "wrong_word" as const });
+  // The passage over the page end is missed twice running; `a + 5` twice with a right one between; `a + 9` once.
+  saveRecall(101, { right: words(a, a + 4), missed: [word(a + 5), word(a + 9)] });
+  saveRecall(102, { right: words(a, a + 9), missed: [skip] });
+  saveRecall(103, { right: words(a, a + 4), missed: [word(a + 5), skip] });
+  saveRecall(104, { right: [a + 5], missed: [] });
+  expect(repeats()).toEqual([
+    { from: b - 1, to: b + 2, missed: 2, sessions: 2, level: 3 },
+    { from: a + 5, to: a + 5, missed: 2, sessions: 4, level: 2 },
+  ]);
+  for (let at = 105; at < 112; at++) saveRecall(at, { right: words(a, b + 2), missed: [] });
+  expect(repeats()).toEqual([]);
 });
 
 /** The app starting over the database `file`, as `expo-sqlite` would open it. */
