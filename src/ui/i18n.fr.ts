@@ -281,10 +281,10 @@ export const fr: Translation = {
   welcomeStart: "Ouvrir le mushaf",
   welcomeStep: (n, of) => `Étape ${n} sur ${of}`,
   welcomeAgain: "Revoir l'accueil",
-  welcomeShare: "Aide Tilawa à mieux entendre",
-  welcomeShareBody: "Quand Tilawa marque une faute, elle peut envoyer les quelques secondes autour à son équipe. Sans nom, sans compte. Chaque extrait aide la prochaine version à mieux écouter.",
+  welcomeShare: "Aide Tilawa à t'entendre",
+  welcomeShareBody: "Quand Tilawa marque une faute, elle peut envoyer à son équipe les quelques secondes autour. Sans nom ni compte. Chaque extrait l'aide à mieux écouter.",
   welcomeFlagged: "Moment signalé",
-  welcomeChangeLater: "Tu peux changer ce choix à tout moment dans Réglages.",
+  welcomeChangeLater: "Tu peux changer d'avis dans Réglages.",
   // About
   aboutBody:
     "Un mushaf qui suit ta récitation mot à mot, entièrement sur ton téléphone. Gratuit, open source (MIT), et l'app de référence du SDK @tilawa/core.",
