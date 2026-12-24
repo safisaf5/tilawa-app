@@ -1,4 +1,4 @@
-import { entriesOf, spanOf } from "../timing";
+import { entriesOf, soundEnd, spanOf } from "../timing";
 import type { Entry } from "../timing";
 
 const FOUR: Entry[] = [[0, 1, 50, 510], [1, 2, 520, 1180], [2, 3, 1190, 2340], [3, 4, 2350, 4480]];
@@ -29,6 +29,15 @@ test("a word too short to make out plays with its neighbours", () => {
   const entries: Entry[] = [[0, 1, 0, 700], [1, 2, 710, 750], [2, 3, 760, 1500], [3, 4, 1510, 1500]];
   expect(spanOf(entries, 4, 2)).toEqual({ from: 0, to: 1.5, alone: false });
   expect(spanOf(entries, 4, 4)).toEqual({ from: 0.76, to: 1.5, alone: false });
+});
+
+test("a recording's sound ends where it stays quiet beside its loudest moment", () => {
+  const rate = 1000;
+  const pcm = new Float32Array(5000).fill(0.4, 0, 3000).fill(0.005, 3000); // 3 s of voice, then the room
+  expect(soundEnd(pcm, rate, 1)).toBeCloseTo(3);
+  pcm.fill(0.1, 3500, 3600); // a soft last letter after a stop
+  expect(soundEnd(pcm, rate, 1)).toBeCloseTo(3.6);
+  expect(soundEnd(new Float32Array(1000), rate, 0.5)).toBeCloseTo(0.5); // nothing at all: no longer than its start
 });
 
 test("numbers sent as strings are read as numbers", () => {

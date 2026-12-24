@@ -45,7 +45,7 @@ test("the sheet says when more than the word plays, and why nothing does", async
   expect(screen.getByText(/more of the āyah plays/)).toBeTruthy();
   hearing({ status: "offline", g: 2 });
   await view.rerender(sheet(mistake()));
-  expect(screen.getByText(/Connect to the internet/)).toBeTruthy();
+  expect(screen.getByText(/Check your internet/)).toBeTruthy();
   expect(screen.getByRole("button", { name: "Hear a qari" })).toBeTruthy();
   hearing({ status: "failed", g: 2 });
   await view.rerender(sheet(mistake()));
@@ -53,7 +53,7 @@ test("the sheet says when more than the word plays, and why nothing does", async
   // Another word's trouble isn't this one's.
   hearing({ status: "offline", g: 9 });
   await view.rerender(sheet(mistake()));
-  expect(screen.queryByText(/Connect to the internet/)).toBeNull();
+  expect(screen.queryByText(/Check your internet/)).toBeNull();
 });
 
 test("in Arabic the sheet names the qari in Arabic", async () => {

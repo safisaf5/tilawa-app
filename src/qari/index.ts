@@ -14,7 +14,7 @@ import { reciteStore } from "../recite/store";
 import { getSettings } from "../ui/settings";
 import { ayahAudio, forget, Unreachable } from "./files";
 import { reciterOf } from "./reciters";
-import { spanOf } from "./timing";
+import { soundEnd, spanOf } from "./timing";
 
 /** Recordings decode at this rate: a full voice, and the longest āyah (2:282, over five minutes) in about 60 MB. */
 const RATE = 22_050;
@@ -72,7 +72,14 @@ async function partOf(g: number, signal: AbortSignal, waitMs: number): Promise<{
   const end = buffer.duration;
   const span = spanOf(audio.entries, words.length, g - g0 + 1);
   const fits = !!span && span.to <= end + SLACK_S;
-  const part = fits ? { buffer, from: Math.max(0, span.from - BEFORE_S), to: Math.min(end, span.to + AFTER_S) } : { buffer, from: 0, to: end };
+  const part: Part = { buffer, from: 0, to: end };
+  if (fits) {
+    // The āyah's last word plays until the qari falls silent: its timing often ends too soon.
+    const last = span.to * 1000 >= audio.entries[audio.entries.length - 1][3];
+    const to = last ? Math.max(span.to, soundEnd(buffer.getChannelData(0), buffer.sampleRate, span.from)) : span.to;
+    part.from = Math.max(0, span.from - BEFORE_S);
+    part.to = Math.min(end, to + AFTER_S);
+  }
   const alone = fits && span.alone;
   if (__DEV__)
     console.log(`[qari] ${s}:${a}:${g - g0 + 1} by ${reciter.en}, ${audio.cached ? "from the phone" : "downloaded"}: ${part.from.toFixed(2)}–${part.to.toFixed(2)} of ${end.toFixed(2)} s${alone ? "" : ", not the word alone"}`);

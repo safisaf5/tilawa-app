@@ -53,7 +53,7 @@ const session = () => ({
 });
 
 beforeEach(() => {
-  Object.assign(native, { active: false, focus: false, recording: null, hold: false, held: [], frozen: false, player: null, tones: 0, category: undefined, parts: [], finish: null, decoded: 10 });
+  Object.assign(native, { active: false, focus: false, recording: null, hold: false, held: [], frozen: false, player: null, tones: 0, category: undefined, parts: [], finish: null, decoded: 10, sounds: 10 });
   fs.reset();
   pushed = [];
   online = true;
@@ -115,6 +115,22 @@ test("an āyah whose timings don't fit the app's words, or its recording, plays 
   void hearWord(3);
   await settle();
   expect(native.parts.at(-1)).toEqual([0, 10]);
+});
+
+test("an āyah's last word plays until the qari falls silent, past a timing that ends too soon", async () => {
+  native.sounds = 4;
+  void hearWord(3);
+  await settle();
+  expect(getHearing()).toMatchObject({ status: "playing", alone: true });
+  const [[from, length]] = native.parts;
+  expect([from, from + length]).toEqual([expect.closeTo(2.92), expect.closeTo(4.12, 1)]);
+  stopHearing();
+  await settle();
+  // Silent before the timing ends: the timing holds.
+  native.sounds = 3.2;
+  void hearWord(3);
+  await settle();
+  expect(native.parts[1][0] + native.parts[1][1]).toBeCloseTo(3.62);
 });
 
 test("while a word plays from a sheet the take's mic is off, and the take carries on after", async () => {

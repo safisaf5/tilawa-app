@@ -27,6 +27,8 @@ export const native = {
   finish: null as (() => void) | null,
   /** The length `decodeAudioData` gives a recording, in seconds; null when it can't be decoded. */
   decoded: 10 as number | null,
+  /** Where the sound in that recording ends, in seconds; the rest is silence. */
+  sounds: 10,
   /** Lands the oldest held session call. */
   land() {
     native.held.shift()?.();
@@ -144,5 +146,6 @@ export const RecordingNotificationManager = {
 
 export async function decodeAudioData(_uri: string, sampleRate: number) {
   if (native.decoded === null) throw new Error("Failed to decode audio data.");
-  return { duration: native.decoded, sampleRate };
+  const pcm = new Float32Array(native.decoded * sampleRate).fill(0.5, 0, native.sounds * sampleRate);
+  return { duration: native.decoded, sampleRate, getChannelData: () => pcm };
 }

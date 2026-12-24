@@ -35,3 +35,26 @@ export function spanOf(entries: readonly Entry[], words: number, word: number): 
   if (last[3] <= first[2]) return null;
   return { from: first[2] / 1000, to: last[3] / 1000, alone: first === last && first[1] - first[0] === 1 };
 }
+
+/** Sound under this share of the loudest is the room, not the reciter. */
+const QUIET = 0.05;
+
+/**
+ * Seconds at which the reciter falls silent, in a recording heard from `from` seconds to its end: the last 50 ms that
+ * aren't quiet beside the loudest. An āyah's timings often stop before its last word does (by up to 2 s), and the
+ * recording often runs on in silence after it.
+ */
+export function soundEnd(pcm: Float32Array, rate: number, from: number): number {
+  const step = Math.round(rate / 20);
+  const levels: number[] = [];
+  const first = Math.max(0, Math.floor(from * rate));
+  for (let i = first; i < pcm.length; i += step) {
+    const end = Math.min(pcm.length, i + step);
+    let sum = 0;
+    for (let k = i; k < end; k++) sum += pcm[k] * pcm[k];
+    levels.push(Math.sqrt(sum / (end - i)));
+  }
+  const loudest = levels.reduce((a, b) => Math.max(a, b), 0);
+  const last = levels.findLastIndex((l) => l > loudest * QUIET);
+  return Math.min(pcm.length, first + (last + 1) * step) / rate;
+}
