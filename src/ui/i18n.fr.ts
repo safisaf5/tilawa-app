@@ -203,8 +203,8 @@ export const fr: Translation = {
   skip: "Passer",
   // Reports
   reportTitleDispute: "Envoyer ce moment ?",
-  reportTitleMissed: "Signaler une faute non détectée",
-  reportWillSend: "Voici ce qui sera envoyé à l'équipe Tilawa :",
+  reportTitleMissed: "Faute non détectée",
+  reportWillSend: "L'équipe Tilawa recevra :",
   reportClip: "L'enregistrement autour de ce moment, tel que l'app l'a entendu",
   reportTake: "L'enregistrement de cette séance (les 5 dernières minutes au plus)",
   reportText: (expected) => `Ce que l'app attendait (${expected}) et les sons qu'elle a entendus`,
