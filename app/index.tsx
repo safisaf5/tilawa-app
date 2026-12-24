@@ -22,6 +22,7 @@ import { groupOf, isPronunciation } from "../src/recite/pronunciation";
 import { isSkip, mistakeAt, nextMark } from "../src/recite/state";
 import type { MarkKind, Mistake } from "../src/recite/state";
 import { MIC_DENIED } from "../src/recite/audio";
+import { RECITATION_ENDED } from "../src/recite/take";
 import { reciteStore, useRecite } from "../src/recite/store";
 import { useI18n } from "../src/ui/i18n";
 import { getSettings, setSettings, useSetting } from "../src/ui/settings";
@@ -233,7 +234,7 @@ export default function Reader() {
             {status === "error"
               ? error === MIC_DENIED
                 ? t.micDenied
-                : t.reciteFailed(error ?? "")
+                : t.reciteFailed(error === RECITATION_ENDED ? t.recitationEnded : (error ?? ""))
               : status === "paused"
                 ? `${t.paused[paused ?? "interrupted"]} ${t.tapToResume}`
                 : t.loadingEngine}

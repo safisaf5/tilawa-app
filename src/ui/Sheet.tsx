@@ -25,7 +25,7 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
 
 function SheetModal({ visible, onClose, onExited, title, children }: { visible: boolean; onClose: () => void; onExited: () => void; title?: string; children: ReactNode }) {
   const { c } = useColors();
-  const { rtl } = useI18n();
+  const { t, rtl } = useI18n();
   const insets = useSafeAreaInsets();
   const open = useSharedValue(0);
   const drag = useSharedValue(0);
@@ -60,7 +60,7 @@ function SheetModal({ visible, onClose, onExited, title, children }: { visible: 
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <GestureHandlerRootView style={styles.root} pointerEvents={visible ? "auto" : "none"}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }, scrim]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t.close} accessibilityRole="button" />
         </Animated.View>
         <GestureDetector gesture={pan}>
           <Animated.View

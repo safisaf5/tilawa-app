@@ -232,6 +232,9 @@ function pause(reason: PauseReason, applies: () => boolean, from: Take | null): 
   );
 }
 
+/** The error of a paused take that can't be restarted; the reader shows it in its language. */
+export const RECITATION_ENDED = "This recitation has ended. Start a new one.";
+
 /** Restarts the mic of a paused take. If the mic still isn't available, the take stays paused. */
 export function resumeTake(): Promise<void> {
   return run(async () => {
@@ -240,7 +243,7 @@ export function resumeTake(): Promise<void> {
     if (!t.hasSession) {
       t.close();
       move("fail");
-      reciteStore.dispatch({ type: "fail", error: "This recitation has ended. Start a new one." });
+      reciteStore.dispatch({ type: "fail", error: RECITATION_ENDED });
       return;
     }
     move("resume");
