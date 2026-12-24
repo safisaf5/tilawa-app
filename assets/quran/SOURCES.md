@@ -51,7 +51,7 @@ In QUL's layout, eighteen surah headers sit on the last line of the page before 
 What those terms ask, and what the app does (read 2026-12-24):
 
 - **Credit Quran Foundation and the reciter.** The sheet names both each time, and the About screen credits Quran Foundation and quran-align.
-- **Keep recordings no longer than a week,** unless they are kept up to date through its Content Sync service, which this app doesn't use. The app deletes them after 7 days: at launch, and after each download.
+- **Keep recordings no longer than a week,** unless they are kept up to date through its Content Sync service, which this app doesn't use. The app never plays one older than 7 days, and deletes it the next time it opens or comes back to the front.
 - **Don't redistribute the content or raw API data,** a public repository included. That is why the timings are not bundled.
 - **Rights in a recording belong to its rights holder.** The terms allow playing it inside an app, and nothing more.
 
@@ -66,3 +66,8 @@ What those terms ask, and what the app does (read 2026-12-24):
 | Mishary Rashid Al-Afasy (7) | 76,993 | 249 | 191 | 13 |
 
 A word plays with its neighbours when one timing covers several words or lasts under 120 ms. The whole āyah plays when the timings don't cover exactly the app's words in order. For every reciter that includes 2:181, 8:6 and 13:37, where the timings count `بَعْدَ مَا` as one word and the app as two.
+
+**Do the timings point at the right sound?** Checked on 8 āyāt per reciter (1:1, 18:10, 37:130, 55:13, 67:3, 78:14, 97:1, 112:2) by decoding the recordings with the app's own model: each of the 290 words is said within the part the app plays. Two things came out of it:
+
+- The last word of an āyah is often timed to end too soon: in 12 of 160 āyāt the reciter was still going more than 120 ms later, by up to 2.1 s. So that word plays until the recording goes quiet (`soundEnd` in `src/qari/timing.ts`).
+- When a reciter goes back and repeats a phrase, the word before the repeat is timed until the repeat is over (18:10 by Al-Afasy, word 11). It plays with the repeated phrase, and nothing on the sheet says so.

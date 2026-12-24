@@ -3,6 +3,7 @@
  * double: only the engine and the server are stand-ins. What the session was pushed is what the mic let through.
  */
 import type { CheckerEvent } from "@tilawa/core";
+import { AppState } from "react-native";
 import { fs } from "../../../__mocks__/expo-file-system";
 import { native } from "../../../__mocks__/react-native-audio-api";
 import { startRecitation, stopRecitation } from "../../reader/session";
@@ -12,6 +13,7 @@ import { TAIL_MS } from "../../recite/chime";
 import { loadEngine } from "../../recite/engine";
 import { reciteStore } from "../../recite/store";
 import { setSettings } from "../../ui/settings";
+import { KEEP_MS } from "../files";
 import { getHearing, hearWord, stopHearing } from "../index";
 
 jest.mock("expo-haptics", () => ({ notificationAsync: async () => {}, NotificationFeedbackType: { Error: "error" } }));
@@ -131,6 +133,20 @@ test("an āyah's last word plays until the qari falls silent, past a timing that
   void hearWord(3);
   await settle();
   expect(native.parts[1][0] + native.parts[1][1]).toBeCloseTo(3.62);
+});
+
+test("leaving the app ends the word, and coming back lets go of week-old recordings", async () => {
+  const change = (state: "background" | "active") => jest.mocked(AppState.addEventListener).mock.calls.forEach(([type, l]) => type === "change" && l(state));
+  void hearWord(1);
+  await settle();
+  change("background");
+  await settle();
+  expect(getHearing()).toEqual({ status: "idle" });
+  expect(fs.files.size).toBe(2);
+  const now = jest.spyOn(Date, "now").mockReturnValue(Date.now() + KEEP_MS);
+  change("active");
+  now.mockRestore();
+  expect(fs.files.size).toBe(0);
 });
 
 test("while a word plays from a sheet the take's mic is off, and the take carries on after", async () => {

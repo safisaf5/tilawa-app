@@ -12,7 +12,7 @@ import { playAlone, playPart } from "../recite/audio";
 import type { Part } from "../recite/audio";
 import { reciteStore } from "../recite/store";
 import { getSettings } from "../ui/settings";
-import { ayahAudio, forget, Unreachable } from "./files";
+import { ayahAudio, forget, tidy, Unreachable } from "./files";
 import { reciterOf } from "./reciters";
 import { soundEnd, spanOf } from "./timing";
 
@@ -57,8 +57,11 @@ export const useHearing = () => useSyncExternalStore(subscribe, getHearing);
 export function stopHearing() {
   running?.abort();
 }
-// Nothing plays on once the reader has left the app.
-AppState.addEventListener("change", (s) => s === "background" && stopHearing());
+// Nothing plays on once the reader has left the app. Back in it, recordings that turned a week old meanwhile go.
+AppState.addEventListener("change", (s) => {
+  if (s === "background") stopHearing();
+  else if (s === "active") tidy();
+});
 
 /** The part of its āyah's recording that says word `g`, or all of it when the word can't be placed. */
 async function partOf(g: number, signal: AbortSignal, waitMs: number): Promise<{ part: Part; alone: boolean }> {

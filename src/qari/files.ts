@@ -4,7 +4,7 @@
  *
  * What was fetched stays in the cache directory, which neither OS backs up, so hearing it again needs no network. Quran
  * Foundation's terms let an app keep recordings for a week (assets/quran/SOURCES.md): `tidy` deletes older ones, at
- * launch and after each download, and the oldest once they pass KEEP_BYTES together.
+ * launch, when the app comes back to the front and after each download, and the oldest once they pass KEEP_BYTES.
  */
 import { Directory, File, Paths } from "expo-file-system";
 import type { Reciter } from "./reciters";
