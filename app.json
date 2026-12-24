@@ -2,7 +2,7 @@
   "expo": {
     "name": "Tilawa",
     "slug": "tilawa",
-    "version": "1.2.7",
+    "version": "1.2.8",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "tilawa",
@@ -137,7 +137,9 @@
             "android.permission.FOREGROUND_SERVICE_MICROPHONE"
           ],
           "androidForegroundService": true,
-          "androidFSTypes": ["microphone"]
+          "androidFSTypes": [
+            "microphone"
+          ]
         }
       ],
       "onnxruntime-react-native",
@@ -146,7 +148,11 @@
         "expo-build-properties",
         {
           "android": {
-            "buildArchs": ["armeabi-v7a", "arm64-v8a", "x86_64"],
+            "buildArchs": [
+              "armeabi-v7a",
+              "arm64-v8a",
+              "x86_64"
+            ],
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true
           }

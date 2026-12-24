@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Checks assets/quran/quran.json and layout.json against each other and against the reference the app ships (the installed SDK's ref-v3).
+// Checks assets/quran/quran.json and layout.json against each other and against the reference the app ships (the installed SDK's ref-v6-45).
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,9 +9,10 @@ const read = (p) => JSON.parse(readFileSync(join(ROOT, p), "utf8"));
 const { surahs, ayahs, juzStartPage } = read("assets/quran/quran.json");
 const { pages } = read("assets/quran/layout.json");
 
-const refPath = "node_modules/@tilawa/core/assets/ref-v3.json";
-if (!existsSync(join(ROOT, refPath))) throw new Error("verify-quran: no ref-v3.json; run npm install");
+const refPath = "node_modules/@tilawa/core/assets/ref-v6-45.json";
+if (!existsSync(join(ROOT, refPath))) throw new Error("verify-quran: no ref-v6-45.json; run npm install");
 const ref = read(refPath);
+const refAyahs = ref.ayahs ?? ref.packedAyahs.map(([s, a, ws]) => ({ s, a, w: ws }));
 
 const errors = [];
 const check = (ok, msg) => { if (!ok) errors.push(msg); };
@@ -20,13 +21,13 @@ check(surahs.length === 114, `${surahs.length} surahs, expected 114`);
 check(ayahs.length === 6236, `${ayahs.length} ayahs, expected 6236`);
 check(pages.length === 604, `${pages.length} pages, expected 604`);
 check(juzStartPage.length === 30, `juzStartPage has ${juzStartPage.length} entries, expected 30`);
-check(ref.ayahs.length === ayahs.length, `ref-v3 has ${ref.ayahs.length} ayahs`);
+check(refAyahs.length === ayahs.length, `ref-v6-45 has ${refAyahs.length} ayahs`);
 
 // quran.json: ayahs in Quran order, g contiguous, one display word per SDK word.
 let g = 0;
 const lastG = new Set();
 ayahs.forEach((a, i) => {
-  const r = ref.ayahs[i];
+  const r = refAyahs[i];
   check(r && a.s === r.s && a.a === r.a, `ayah ${i}: ${a.s}:${a.a}, ref has ${r?.s}:${r?.a}`);
   check(a.g0 === g, `${a.s}:${a.a}: g0 ${a.g0}, expected ${g}`);
   check(a.words.length === r?.w.length && a.words.every((w) => w.length), `${a.s}:${a.a}: ${a.words.length} display words for ${r?.w.length} SDK words`);

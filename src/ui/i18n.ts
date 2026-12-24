@@ -141,6 +141,7 @@ const en = {
   } as Record<string, string>,
   noteAbout: {
     letters: "A letter sounded like its neighbour. Give it its own point of articulation.",
+    consonant_other: "One letter sounded like another. Give it its own sound.",
     short_vowel: "One short vowel sounded like another. Each one changes the word, so give each its own sound.",
     long_vowel: "A long vowel sounded like another. Give the madd letter its clear vowel sound.",
     vowel_length: "A short or long vowel sounded stretched or clipped here.",
@@ -428,6 +429,7 @@ const ar: Strings = {
   },
   noteAbout: {
     letters: "خرج الحرف قريبًا من حرف يجاوره. أعطِه مخرجه.",
+    consonant_other: "نُطق حرف بصوت حرف آخر. أعطِه مخرجه.",
     short_vowel: "نُطقت حركة بصوت حركة أخرى. لكل حركة صوتها، وقد يتغيّر بها المعنى.",
     long_vowel: "نُطق حرف مدّ بصوت مدّ آخر. أظهر صوت المدّ بوضوح.",
     vowel_length: "اختلّ طول الحركة بين القصر والمدّ في هذا الموضع.",

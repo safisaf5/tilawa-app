@@ -17,6 +17,7 @@ const ALL: PronunciationErrorClass[] = [
   "consonant_zha_dhal",
   "consonant_kha_ha",
   "consonant_shin_sin",
+  "consonant_other",
   "missing_shadda",
   "madd_natural",
   "tafkheem",
@@ -60,13 +61,15 @@ test("a slip is the one letter or vowel that differs, never the phoneme strings"
   expect(slipOf("بiسم", "بiسم")).toBeNull();
   expect(slipOf("بiسم", "بiس")).toBeNull();
   expect(slipOf("بAسم", "بIسم")).toEqual({ expected: "A", heard: "I" });
+  expect(slipOf("Qāɫ", "كāɫ")).toEqual({ expected: "ق", heard: "ك" }); // v6 symbols
+  expect(slipOf("بāسم", "بīسم")).toEqual({ expected: "A", heard: "I" });
   expect(slipOf(undefined, "ك")).toBeNull();
 });
 
 test("Strict retains thresholds for custom groups and respects disabled checks", () => {
   expect(sessionPolicyForLevel("strict", true, ["ghunna"])).toEqual({
     confirm: { after: "next-word" },
-    pronunciation: { classes: ["ghunna"], slipNeed: 5.5, articulatoryBelow: 0.25, gemProbBelow: 0.28 },
+    pronunciation: { classes: ["ghunna"] },
   });
   expect(sessionPolicyForLevel("strict", false, GROUPS).pronunciation).toBe(false);
   expect(sessionPolicyForLevel("strict", true, []).pronunciation).toBe(false);

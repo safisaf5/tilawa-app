@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@react-native-community/slider": "5.2.1",
-    "@tilawa/core": "2.5.1",
+    "@tilawa/core": "3.0.0",
     "expo": "~58.1.0",
     "expo-asset": "~58.0.21",
     "expo-build-properties": "~58.0.12",

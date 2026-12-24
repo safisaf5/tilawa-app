@@ -1,6 +1,6 @@
 /** The pieces of a Mushaf page shared by both reading modes: words of a line, surah headers, the basmala. */
 import { memo, useCallback, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { PixelRatio, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { quran } from "../quran/data";
 import { fonts } from "../ui/theme";
@@ -29,7 +29,10 @@ export const JustifiedLine = memo(function JustifiedLine({ tokens, ink, width, h
   const [scale, setScale] = useState(1);
   const onWidth = useCallback(
     (i: number, w: number) => {
-      widths.current[i] = w;
+      // Narrowing the line moves its words, and a word's measured width shifts by a pixel with where it lands on the
+      // pixel grid. Taking that as a new width would narrow the line again, over and over: the line shakes.
+      const settled = Math.abs(w - widths.current[i]) < 1.5 / PixelRatio.get();
+      if (!settled) widths.current[i] = w;
       let sum = 0;
       for (let k = 0; k < tokens.length; k++) {
         if (widths.current[k] === undefined) return;

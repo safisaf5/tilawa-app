@@ -1,5 +1,5 @@
 /**
- * Pronunciation Mode (v5 models): what the reader chose to check, as the SDK's `SessionPolicy`, and
+ * Pronunciation Mode (v6 models): what the reader chose to check, as the SDK's `SessionPolicy`, and
  * how a pronunciation finding reads. The reader never sees the SDK's individual classes: they pick from six groups.
  */
 import type { ErrorClass, PronunciationErrorClass, SessionPolicy } from "@tilawa/core";
@@ -22,13 +22,7 @@ export function applyCheckingLevel(checkingLevel: CheckingLevel) {
 }
 
 export function sessionPolicyForLevel(level: CheckingLevel, on: boolean, groups: readonly string[]): SessionPolicy {
-  const pronunciation = pronunciationPolicy(on, groups);
-  return {
-    confirm: CHECKING_PRESETS[level].confirm,
-    pronunciation: level === "strict" && pronunciation
-      ? { ...(pronunciation === true ? {} : pronunciation), slipNeed: 5.5, articulatoryBelow: 0.25, gemProbBelow: 0.28 }
-      : pronunciation,
-  };
+  return { confirm: CHECKING_PRESETS[level].confirm, pronunciation: pronunciationPolicy(on, groups) };
 }
 
 export const GROUP_CLASSES: Record<PronGroup, readonly PronunciationErrorClass[]> = {
@@ -44,6 +38,7 @@ export const GROUP_CLASSES: Record<PronGroup, readonly PronunciationErrorClass[]
     "consonant_zha_dhal",
     "consonant_kha_ha",
     "consonant_shin_sin",
+    "consonant_other",
   ],
   vowels: ["short_vowel", "long_vowel", "vowel_length", "missing_shadda"],
   madd: ["madd_natural"],
@@ -74,8 +69,16 @@ export const VOWELS = { a: "َ", i: "ِ", u: "ُ", A: "ا", I: "ي", U: "و" } a
 export type Vowel = keyof typeof VOWELS;
 const ARABIC_LETTER = /^[ء-ي]$/;
 
+/** v6 phonemes that aren't written the way the reader knows them: long vowels, heavy lam/ra, hidden noon, qalqalah letters, non-speech. */
+const V6: Record<string, string> = {
+  "ā": "A", "ī": "I", "ū": "U", "ɫ": "ل", "ʀ": "ر", "ŋ": "ن", "ɱ": "ن", Q: "ق", T: "ط", B: "ب", J: "ج", D: "د", "§": "",
+};
+export const readable = (sounds: string) => sounds.replace(/[āīūɫʀŋɱQTBJD§]/g, (p) => V6[p]);
+
 /** Identify a single omitted internal short vowel. Never display an SDK phoneme string. */
-export function omittedVowel(expected?: string, observed?: string) {
+export function omittedVowel(expectedSounds?: string, observedSounds?: string) {
+  const expected = expectedSounds && readable(expectedSounds);
+  const observed = observedSounds && readable(observedSounds);
   if (!expected || !observed || expected.length !== observed.length + 1) return null;
   const i = [...expected].findIndex((ch, index) => ch !== observed[index]);
   if (i <= 0 || i === expected.length - 1 || !ARABIC_LETTER.test(expected[i - 1])) return null;
@@ -84,7 +87,9 @@ export function omittedVowel(expected?: string, observed?: string) {
 }
 
 /** A single letter or vowel substitution that the reader can display. */
-export function slipOf(expected?: string, observed?: string): { expected: string; heard: string } | null {
+export function slipOf(expectedSounds?: string, observedSounds?: string): { expected: string; heard: string } | null {
+  const expected = expectedSounds && readable(expectedSounds);
+  const observed = observedSounds && readable(observedSounds);
   if (!expected || !observed || expected.length !== observed.length) return null;
   const at = [...expected].flatMap((p, i) => (p !== observed[i] ? [i] : []));
   if (at.length !== 1) return null;

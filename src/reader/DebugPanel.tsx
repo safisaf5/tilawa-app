@@ -3,7 +3,7 @@ import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from
 import type { TrackerState } from "@tilawa/core";
 import { quran } from "../quran/data";
 import { useDebug, type DebugEntry } from "../recite/debug";
-import { isPronunciation } from "../recite/pronunciation";
+import { isPronunciation, readable } from "../recite/pronunciation";
 import { Segmented } from "./sheets";
 import { useI18n } from "../ui/i18n";
 import { Icon } from "../ui/icons";
@@ -81,7 +81,7 @@ const LETTER = /[\u0621-\u064a\u06ba]$/;
  */
 export function arabicOf(phones: string): string {
   let out = "";
-  for (const p of phones) {
+  for (const p of readable(phones)) {
     if (p === "|") out += " ";
     else if (p === "~") out += " … ";
     else if (HARAKA[p]) out += (LETTER.test(out) ? "" : "ا") + HARAKA[p];

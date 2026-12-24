@@ -1,6 +1,6 @@
 # Building on the SDK: known issues
 
-Everything the app works around in `@tilawa/core` 2.5.1 and `onnxruntime-react-native` 1.24.3, on Expo SDK 58 and React Native 0.88. Nothing patches `node_modules`: each fix lives in app code or in the config plugin.
+Everything the app works around in `@tilawa/core` 3.0.0 and `onnxruntime-react-native` 1.24.3, on Expo SDK 58 and React Native 0.88. Nothing patches `node_modules`: each fix lives in app code or in the config plugin.
 
 | # | Issue | Where the app handles it |
 |---|---|---|

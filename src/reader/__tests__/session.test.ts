@@ -75,7 +75,7 @@ test("Teacher mode beeps at a skip it holds, whatever the sound setting, in plac
 test.each([
   ["easy", { confirm: { after: "delay", ms: 2000 }, pronunciation: false }],
   ["normal", { confirm: { after: "next-word" }, pronunciation: { classes: [...GROUP_CLASSES.letters, ...GROUP_CLASSES.vowels, ...GROUP_CLASSES.madd] } }],
-  ["strict", { confirm: { after: "next-word" }, pronunciation: { slipNeed: 5.5, articulatoryBelow: 0.25, gemProbBelow: 0.28 } }],
+  ["strict", { confirm: { after: "next-word" }, pronunciation: true }],
 ] as const)("starting a recitation passes the %s policy to the engine", async (checkingLevel, policy) => {
   setSettings({ checkingLevel, contributor: "test" });
   await startRecitation(1);

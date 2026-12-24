@@ -31,7 +31,7 @@ Everything runs offline. Audio stays on the phone unless the reader chooses to s
 
 Requires Node 20+, Xcode and CocoaPods for iOS, or Android Studio for Android. Expo Go won't work because the engine uses native code.
 
-1. Clone the repo, install dependencies, and download the model files (about 36 MB, sha256-checked, not stored in the repo).
+1. Clone the repo, install dependencies, and download the model files (about 42 MB, sha256-checked, not stored in the repo).
 
    ```sh
    git clone https://github.com/yazinsai/tilawa-app.git
@@ -65,7 +65,7 @@ Tested on Expo SDK 58 / React Native 0.88.
 2. Install the packages.
 
    ```sh
-   npx expo install @tilawa/core@2.5.1 onnxruntime-react-native@1.24.3 react-native-audio-api@1.0.1 expo-asset expo-constants expo-crypto expo-file-system
+   npx expo install @tilawa/core@3.0.0 onnxruntime-react-native@1.24.3 react-native-audio-api@1.0.1 expo-asset expo-constants expo-crypto expo-file-system
    ```
 
 3. Add the plugins to `app.json`.

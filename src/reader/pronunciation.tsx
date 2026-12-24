@@ -83,7 +83,7 @@ export function NoteBody({ note }: { note: Mistake }) {
     ? madd.direction === "long"
       ? t.maddLongAbout(maddHeld, maddExpected)
       : t.maddShortAbout(maddHeld, maddExpected)
-    : (slip && group === "letters" && t.letterTips[slip.expected]) || t.noteAbout[key];
+    : (slip && group === "letters" && t.letterTips[slip.expected]) || (t.noteAbout[note.errorClass] ?? t.noteAbout[key]);
   return (
     <View style={styles.note}>
       <View style={styles.heading} accessible accessibilityRole="header">
