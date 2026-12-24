@@ -6,6 +6,7 @@ import { rise, sink } from "../src/ui/motion";
 import { useSafeAreaFrame, useSafeAreaInsets } from "react-native-safe-area-context";
 import { lastRead, toggleBookmark, useBookmarked } from "../src/progress";
 import { useReadingTime } from "../src/progress/reading";
+import { useHearing } from "../src/qari";
 import { quran } from "../src/quran/data";
 import { BottomBar, TOP_BAR, TopBar } from "../src/reader/Chrome";
 import { ContinuousView } from "../src/reader/ContinuousView";
@@ -83,6 +84,10 @@ export default function Reader() {
   const alerted = useRecite((s) => (s.alert ? s.mistakes.get(s.alert.id) : undefined));
   const hold = useRecite((s) => s.hold);
   const held = useRecite((s) => (s.hold ? s.mistakes.get(s.hold.id) : undefined));
+  // Teacher mode's qari: the hold's card says when he recites, and why he couldn't.
+  const hearing = useHearing();
+  const qari = held && hearing.status !== "idle" && hearing.g === held.g ? hearing.status : undefined;
+  const playing = qari === "playing" ? t.holdQari : qari === "loading" ? t.qariLoading : t.holdPlaying;
   const reciting = status === "loading" || status === "listening" || status === "paused" || status === "stopping";
 
   // Dev only: cold start, from React Native's start to the first page's first frame.
@@ -274,9 +279,12 @@ export default function Reader() {
             {held.errorClass !== "added_word" ? <Text style={[styles.holdWord, { color: c.ink }]}>{`\u00A0${quran.wordText(held.g)}\u00A0`}</Text> : null}
             {skipped ? null : (
               <Text style={[typeScale(rtl).small, { color: c.muted, textAlign: "center" }]}>
-                {hold.phase === "play" ? t.holdPlaying : hold.phase === "listen" ? t.holdRepeat : t.holdGaveUp}
+                {hold.phase === "play" ? playing : hold.phase === "listen" ? t.holdRepeat : t.holdGaveUp}
               </Text>
             )}
+            {qari === "offline" || qari === "failed" ? (
+              <Text style={[typeScale(rtl).small, { color: c.muted, textAlign: "center" }]}>{qari === "offline" ? t.qariOffline : t.qariFailed}</Text>
+            ) : null}
             {gaveUp ? null : (
               <Pressable onPress={() => reciteStore.dispatch({ type: "skip" })} accessibilityRole="button" hitSlop={8} style={styles.noteAction}>
                 <Text style={[typeScale(rtl).label, { color: c.accent }]}>{t.skip}</Text>
