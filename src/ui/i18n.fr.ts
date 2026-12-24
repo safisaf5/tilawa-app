@@ -270,7 +270,7 @@ export const fr: Translation = {
   welcomeHide: "Teste ta mémorisation",
   welcomeHideBody: "Masque les mots et récite par cœur. Chaque mot apparaît quand tu le dis.",
   welcomeYours: "Juste toi et le Coran",
-  welcomeOffline: "Marche sans Internet",
+  welcomeOffline: "Fonctionne sans Internet",
   welcomeOfflineBody: "Pas besoin de connexion. Récite où tu veux.",
   welcomePrivate: "Ta voix reste ici",
   welcomePrivateBody: "Elle ne quitte jamais ce téléphone, sauf si tu choisis d'envoyer un signalement.",
