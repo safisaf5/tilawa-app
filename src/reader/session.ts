@@ -226,10 +226,10 @@ reciteStore.subscribe(() => {
   else if (recorded && s.disputed !== recorded) recordRecall(s);
 });
 
-/** "That wasn't a mistake", said of one in the history. One from the last take comes off the page as well. */
+/** "That wasn't a mistake", said of one in the history. One from the last take comes off the page as well, with any other found at its word. */
 export function disputeMiss(at: number, finding: number) {
   const s = reciteStore.get();
-  const live = at === takeAt(s) && [...s.mistakes.values()].find((m) => m.g === finding && !s.disputed.has(m.id) && !isPronunciation(m.errorClass));
-  if (live) reciteStore.dispatch({ type: "dispute", id: live.id });
-  else forgetMiss(at, finding);
+  const live = at === takeAt(s) ? [...s.mistakes.values()].filter((m) => m.g === finding && !s.disputed.has(m.id) && !isPronunciation(m.errorClass)) : [];
+  for (const { id } of live) reciteStore.dispatch({ type: "dispute", id });
+  if (!live.length) forgetMiss(at, finding);
 }
