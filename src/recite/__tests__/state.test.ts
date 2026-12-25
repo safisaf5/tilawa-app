@@ -336,10 +336,18 @@ describe("mistake alerts", () => {
     expect(reduce(s, at(checker("3", "uncertain", { errorClass: "omitted_word" }), 11)).alert).toBeUndefined();
   });
 
-  test("a confirmed v5 pronunciation note alerts the banner without holding Teacher mode", () => {
-    const s = run([{ type: "start", at: 0, pronunciation: true, teacher: true }, { type: "listening" }, at(checker("n", "confirmed", { errorClass: "ghunna" }))]);
-    expect(s.alert).toEqual({ id: "s:n", g: 7 });
+  test("a confirmed v5 pronunciation note alerts the banner, but stays quiet in Teacher mode: underlined and counted, no card, no hold", () => {
+    const note = at(checker("n", "confirmed", { errorClass: "ghunna" }));
+    expect(run([{ type: "start", at: 0, pronunciation: true }, { type: "listening" }, note]).alert).toEqual({ id: "s:n", g: 7 });
+    const s = run([{ type: "start", at: 0, pronunciation: true, teacher: true }, { type: "listening" }, note]);
+    expect(s.alert).toBeUndefined();
     expect(s.hold).toBeUndefined();
+    expect(wordFlags(s, 7) & W.note).toBe(W.note);
+    expect(summary(s, () => 1).pronunciation).toEqual({ total: 1, byGroup: { ghunna: 1 } });
+    // A memorization mistake in the same take still alerts and holds.
+    const mistake = reduce(s, at(checker("w", "confirmed"), 9));
+    expect(mistake.alert).toEqual({ id: "s:w", g: 9 });
+    expect(mistake.hold).toMatchObject({ id: "s:w", g: 9 });
   });
 
   test("hide mode uncovers a word with a mistake instead of hiding it", () => {
@@ -453,6 +461,24 @@ describe("teacher mode", () => {
     expect(s.review.size).toBe(0);
   });
 
+  test("Teacher sends an omission first confirmed during Stop to review, without a live retry", () => {
+    const finish = (teacher: boolean) => run([
+      { type: "start", at: 0, teacher },
+      { type: "listening" },
+      lock(14, 10),
+      { type: "stop" },
+      at(checker("o", "confirmed", { errorClass: "omitted_word" }), 12),
+      at(checker("p", "confirmed", { errorClass: "ghunna" }), 13),
+      { type: "stopped" },
+    ]);
+    const s = finish(true);
+    expect(s.hold).toBeUndefined();
+    expect(summary(s, () => 1).review).toBe(1);
+    expect(nextMark(s, "review")).toEqual({ g: 12, at: 1, of: 1 });
+    expect(summary(reduce(s, { type: "dispute", id: "s:o" }), () => 1).review).toBe(0);
+    expect(summary(finish(false), () => 1).review).toBe(0);
+  });
+
   test("Skip, or a stop while held, keeps the mistake for review, listed in the summary; a dispute just lets go", () => {
     const skipped = reduce(held(), { type: "skip" });
     expect(skipped.review).toEqual(new Set(["s:w"]));
@@ -516,4 +542,13 @@ describe("what a take says about the reader's memory", () => {
     expect(retried.hold).toBeUndefined();
     expect(recall(retried, (g) => g)).toEqual({ right: [0, 1, 2, 3, 5, 6], missed: [{ from: 4, to: 4, error: "wrong_word" }] });
   });
+});
+
+test("the store keeps the live tracker state: a new take clears it, the stop keeps it for the outcome", () => {
+  let s = run([{ type: "start", at: 0 }, { type: "tracker", state: "acquiring" }]);
+  expect(s.tracker).toBe("acquiring");
+  expect(reduce(s, { type: "tracker", state: "acquiring" })).toBe(s);
+  s = run([{ type: "tracker", state: "lost" }, { type: "stop" }, { type: "stopped" }], s);
+  expect(s.tracker).toBe("lost");
+  expect(reduce(s, { type: "start", at: 1 }).tracker).toBeUndefined();
 });

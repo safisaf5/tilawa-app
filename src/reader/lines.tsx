@@ -23,9 +23,12 @@ export function Tokens({ tokens, ink, missed, onWidth }: { tokens: number[]; ink
   );
 }
 
+/** The least a line's letters keep of their width, for their height. */
+const NARROWEST = 0.95;
+
 /**
- * A printed line set edge to edge. Many lines are a little wider than the page at the shared size; such a line measures
- * its words and sets them just narrow enough to fit. Their height stays, so every line reads as the same size.
+ * A printed line set edge to edge. Some lines are a little wider than the page at the shared size; such a line measures
+ * its words and narrows them to fit. Past NARROWEST the letters look warped, so the rest comes off their height too.
  */
 export const JustifiedLine = memo(function JustifiedLine({ tokens, ink, missed, width, height, centered }: { tokens: number[]; ink: Ink; missed?: Missed; width: number; height: number; centered?: boolean }) {
   const widths = useRef<number[]>([]);
@@ -51,7 +54,7 @@ export const JustifiedLine = memo(function JustifiedLine({ tokens, ink, missed, 
     <View
       style={[
         styles.line,
-        { height, width: w, marginHorizontal: (width - w) / 2, justifyContent: centered ? "center" : "space-between", transform: [{ scaleX: scale }] },
+        { height, width: w, marginHorizontal: (width - w) / 2, justifyContent: centered ? "center" : "space-between", transform: [{ scaleX: scale }, { scaleY: Math.min(1, scale / NARROWEST) }] },
       ]}
     >
       <Tokens tokens={tokens} ink={ink} missed={missed} onWidth={onWidth} />
