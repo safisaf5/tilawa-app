@@ -117,6 +117,21 @@ describe("the mistake history", () => {
     expect(levels).toEqual([2, 1, 1, 1, 0]);
   });
 
+  test("a skip whose first word was also heard wrong is marked whole, and one tap takes both out", async () => {
+    reciteStore.dispatch({ type: "hide", on: true });
+    reciteStore.dispatch({ type: "start", at: 10 });
+    reciteStore.dispatch({ type: "listening" });
+    reciteStore.dispatch({ type: "locked", g: g0, from: g0 - 4 });
+    reciteStore.dispatch({ type: "checker", sessionId: "10", event: { ...skip(), id: "0", errorClass: "wrong_word" }, g: g0 });
+    reciteStore.dispatch({ type: "checker", sessionId: "10", event: skip(), g: g0 });
+    reciteStore.dispatch({ type: "locked", g: g0 + 9 });
+    await stopRecitation();
+    expect(marked()).toEqual(ayah(2));
+    disputeMiss(10, g0);
+    expect(marked()).toEqual([]);
+    expect(reciteStore.get().disputed).toEqual(new Set(["10:0", "10:1"]));
+  });
+
   test("a mistake disputed after Stop comes out of the history, from its card or from the history itself", async () => {
     await take(20);
     expect(marked()).toEqual(ayah(2));

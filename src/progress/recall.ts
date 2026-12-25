@@ -79,7 +79,13 @@ export function saveRecall(at: number, { right, missed }: ReturnType<typeof reca
   }
   db.withTransactionSync(() => {
     db.runSync("DELETE FROM recall WHERE at = ?", at);
-    for (const r of rows) db.runSync("INSERT OR IGNORE INTO recall (from_g, to_g, error, finding, at) VALUES (?, ?, ?, ?, ?)", ...r, at);
+    // Two mistakes can start at the same word (a wrong word, then the passage skipped from it): the longer one covers both.
+    for (const r of rows)
+      db.runSync(
+        "INSERT INTO recall (from_g, to_g, error, finding, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (from_g, at) DO UPDATE SET to_g = excluded.to_g, error = excluded.error, finding = excluded.finding WHERE excluded.to_g > to_g",
+        ...r,
+        at,
+      );
   });
   changed();
 }

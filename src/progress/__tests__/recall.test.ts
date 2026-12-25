@@ -67,6 +67,19 @@ test("saving a session again replaces it, and a mistake taken out leaves every w
   expect(pageLevels(51).size).toBe(0);
 });
 
+test("a wrong word and a skip found at the same word mark the whole passage, whichever came first", () => {
+  const [a] = quran.pageRange(300);
+  const word = { from: a, to: a, error: "wrong_word" as const };
+  const skip = { from: a, to: a + 7, error: "skipped_passage" as const };
+  for (const [at, missed] of [[40, [word, skip]], [41, [skip, word]]] as const) {
+    saveRecall(at, { right: [a + 8], missed: [...missed] });
+    expect([...pageLevels(300).keys()]).toEqual(words(a, a + 7));
+    expect(pageHistory(300).get(a)![0]).toEqual({ at, error: "skipped_passage", finding: a });
+    forgetMiss(at, a);
+    expect(pageLevels(300).size).toBe(0);
+  }
+});
+
 test("a missed word keeps its mark however often the rest of its page is recited without it", () => {
   const [a, b] = quran.pageRange(400);
   saveRecall(30, { right: words(a, b - 1), missed: [{ from: b, to: b, error: "wrong_word" }] });
