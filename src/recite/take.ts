@@ -25,6 +25,7 @@ import type { AudioSource } from "./audio";
 import { loadEngine } from "./engine";
 import { debugStore, heardOf } from "./debug";
 import { actionOf } from "./events";
+import { RECITATION_ENDED } from "./state";
 import type { PauseReason, ReciteAction } from "./state";
 import { reciteStore } from "./store";
 import { createTape } from "./tape";
@@ -231,9 +232,6 @@ function pause(reason: PauseReason, applies: () => boolean, from: Take | null): 
     () => mine() && applies(),
   );
 }
-
-/** The error of a paused take that can't be restarted; the reader shows it in its language. */
-export const RECITATION_ENDED = "This recitation has ended. Start a new one.";
 
 /** Restarts the mic of a paused take. If the mic still isn't available, the take stays paused. */
 export function resumeTake(): Promise<void> {
