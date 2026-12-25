@@ -25,3 +25,11 @@ test("a tight line keeps its width when its words only round to other pixels, an
   await layout(30);
   expect(scale()).toBeCloseTo(0.5);
 });
+
+test("a line far too wide shrinks as a whole, so its letters lose at most 5% of their width", async () => {
+  await render(<JustifiedLine tokens={TOKENS} ink={ink} width={80} height={40} />);
+  await layout(25);
+  const [{ scaleX }, { scaleY }] = (StyleSheet.flatten((screen.toJSON() as unknown as { props: { style: object } }).props.style) as unknown as { transform: [{ scaleX: number }, { scaleY: number }] }).transform;
+  expect(scaleX).toBeCloseTo(0.8);
+  expect(scaleX / scaleY).toBeCloseTo(0.95);
+});

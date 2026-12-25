@@ -38,6 +38,7 @@ export default function RootLayout() {
             <Stack.Screen name="settings" />
             <Stack.Screen name="pronunciation" />
             <Stack.Screen name="tajweed" />
+            <Stack.Screen name="feedback" />
             <Stack.Screen name="about" />
           </Stack>
         </View>

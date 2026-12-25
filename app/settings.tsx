@@ -116,6 +116,12 @@ export default function Settings() {
         </Section>
       ) : null}
       <Card>
+        {reportsAvailable ? (
+          <>
+            <Link label={t.feedback} help={t.feedbackHelp} onPress={() => router.push("/feedback")} />
+            <Divider />
+          </>
+        ) : null}
         <Link label={t.about} onPress={() => router.push("/about")} />
       </Card>
     </Screen>
