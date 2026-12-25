@@ -15,28 +15,21 @@ type Check = Extract<DebugEntry, { kind: "chk" }>;
 type Visit = { key: string; g: number | null; pos?: Position; heard: Heard[]; checks: Map<string, Check> };
 
 /**
- * One row per word the tracker was on: the words heard meanwhile, and the checker's verdicts on that word. The tracker
- * names a word once it has begun, so a heard word (the listener's sounds up to its `|`) goes to the row showing when
- * it ends.
+ * One row per word the tracker was on: the sounds heard meanwhile, and the checker's verdicts on that word. The
+ * listener hears no word breaks (v6 has no `|`), but the tracker names a word on hearing its first sound, so a move to
+ * another word takes the last sound with it.
  */
 export function groupDebug(entries: readonly DebugEntry[]) {
   const rows: Visit[] = [];
   const latest = new Map<number, Visit>();
   const verdicts = new Map<string, Visit>();
   let current: Visit | undefined;
-  let heard: Heard[] = [];
-  let word: Heard[] = [];
+  let sessionStart = 0;
 
   function visit(key: string, g: number | null, pos?: Position): Visit {
     const row: Visit = { key, g, pos, heard: [], checks: new Map() };
     rows.push(row);
     return row;
-  }
-  function flush() {
-    if (!word.length) return;
-    current ??= visit(`heard:${word[0].t}`, null);
-    current.heard.push(...word);
-    word = [];
   }
 
   // Evidence arrives in batches, sometimes ahead of the position for the same audio.
@@ -44,19 +37,20 @@ export function groupDebug(entries: readonly DebugEntry[]) {
   for (const e of [...entries].sort((a, b) => a.t - b.t || order[a.kind] - order[b.kind])) {
     switch (e.kind) {
       case "session":
-        flush();
         latest.clear();
         current = undefined;
-        heard = [];
+        sessionStart = rows.length;
         break;
-      case "pos":
+      case "pos": {
+        const first = e.g !== null && e.g !== current?.g ? current?.heard.pop() : undefined;
         current = visit(`pos:${e.t}:${e.g}:${e.state}`, e.g, e);
+        if (first) current.heard.push(first);
         if (e.g !== null) latest.set(e.g, current);
         break;
+      }
       case "heard":
-        heard.push(e);
-        if (e.p === "|") flush();
-        else word.push(e);
+        current ??= visit(`heard:${e.t}`, null);
+        current.heard.push(e);
         break;
       case "chk": {
         // A verdict can change after a repeat. Keep it on the original visit, even across a handover.
@@ -68,8 +62,8 @@ export function groupDebug(entries: readonly DebugEntry[]) {
       }
     }
   }
-  flush();
-  return { rows, position: current?.pos, recent: heard.slice(-40) };
+  const recent = rows.slice(sessionStart).map((row) => said(row.heard.slice(-40))).filter(Boolean).slice(-12).join(" ");
+  return { rows, position: current?.pos, recent };
 }
 
 const HARAKA: Record<string, string> = { a: "\u064e", i: "\u0650", u: "\u064f", A: "\u064eا", I: "\u0650ي", U: "\u064fو" };
@@ -77,17 +71,15 @@ const LETTER = /[\u0621-\u064a\u06ba]$/;
 
 /**
  * The listener's phonemes as vowelled Arabic: its consonants are Arabic letters, a/i/u the short vowels, A/I/U the
- * long ones, `|` a word break and `~` breath. A vowel with no letter before it sits on an alif.
+ * long ones. A vowel with no letter before it sits on an alif.
  */
 export function arabicOf(phones: string): string {
   let out = "";
   for (const p of readable(phones)) {
-    if (p === "|") out += " ";
-    else if (p === "~") out += " … ";
-    else if (HARAKA[p]) out += (LETTER.test(out) ? "" : "ا") + HARAKA[p];
+    if (HARAKA[p]) out += (LETTER.test(out) ? "" : "ا") + HARAKA[p];
     else out += p;
   }
-  return out.replace(/\s+/g, " ").trim();
+  return out;
 }
 
 const said = (heard: Heard[]) => arabicOf(heard.map((h) => h.p).join(""));
@@ -205,7 +197,7 @@ export function DebugPanel({ bottom, onStrip, onCover }: { bottom: number; onStr
         <View style={[styles.dot, { backgroundColor: stateColor(position?.state, c) }]} accessibilityLabel={position && t.trackerState[position.state]} />
         <Text style={[styles.small, { color: c.muted }]}>{t.hearing}</Text>
         <Text numberOfLines={1} ellipsizeMode="head" style={[styles.sound, { color: c.ink }]}>
-          {said(recent)}
+          {recent}
         </Text>
         {marks > 0 && <Text style={[styles.badge, { backgroundColor: c.checker, color: c.raised }]}>{num(String(marks))}</Text>}
         <View style={{ transform: [{ rotate: expanded ? "90deg" : "-90deg" }] }}>

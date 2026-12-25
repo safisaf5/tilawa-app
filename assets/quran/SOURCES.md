@@ -28,7 +28,7 @@ QUL and ref-v2 agree word for word in 6,235 of 6,236 āyāt, and each pair has t
 
 The one exception: **37:130**. QUL stores `إِلْ يَاسِينَ` as one word with a space inside, while ref-v2 counts `إِلْ` and `يَاسِينَ` as two. The build splits at that space, which gives one token per SDK word.
 
-QUL already splits `بَعْدَ مَا` (2:181, 8:6, 13:37) the way ref-v2 does. The merged-word handling in `tilawa/web/frontend/src/lib/quran-words.ts` applies to a different text and isn't needed here.
+QUL already splits `بَعْدَ مَا` (2:181, 8:6, 13:37) the way ref-v2 does. The merged-word handling in `tilawa-site/src/lib/quran-words.ts` applies to a different text and isn't needed here.
 
 ## Line-break checks
 

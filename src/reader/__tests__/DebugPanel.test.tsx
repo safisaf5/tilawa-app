@@ -1,32 +1,36 @@
 import { arabicOf, groupDebug, issuesOf } from "../DebugPanel";
 
-test("a heard word goes to the row showing when it ends, and a late verdict stays on its word's first reading", () => {
+test("a word starts with the sound the tracker named it on, and a late verdict stays on its word's first reading", () => {
   const pos = { kind: "pos", state: "locked", g: 0, expected: 0, confidence: 1 } as const;
   const check = { kind: "chk", id: "a", g: 0, errorClass: "wrong_word", confidence: 0.9 } as const;
   const heard = (t: number, p: string) => ({ kind: "heard", t, p, conf: 1 }) as const;
-  const { rows } = groupDebug([
+  const { rows, recent } = groupDebug([
+    heard(5, "ب"),
     { ...pos, t: 10 },
-    heard(12, "ب"),
-    heard(13, "|"),
-    heard(15, "i"),
+    heard(12, "i"),
+    heard(15, "ن"),
     { ...pos, t: 16, g: 1 },
-    heard(17, "ن"),
-    heard(18, "|"),
+    heard(17, "u"),
+    { ...pos, t: 18, g: 1, state: "ambiguous" },
     { ...check, t: 28, state: "suspected" },
+    heard(29, "م"),
     { ...pos, t: 30 },
     heard(31, "a"),
     { ...check, t: 40, state: "confirmed" },
   ]);
   expect(rows.map((row) => [row.g, row.heard.map((h) => h.p).join(""), Array.from(row.checks.values(), (c) => c.state)])).toEqual([
-    [0, "ب", ["confirmed"]],
-    [1, "iن", []],
-    [0, "a", []],
+    [null, "", []],
+    [0, "بi", ["confirmed"]],
+    [1, "نu", []],
+    [1, "", []],
+    [0, "مa", []],
   ]);
+  expect(recent).toBe("بِ نُ مَ");
 });
 
 test("the listener's phonemes read as vowelled Arabic", () => {
-  expect(arabicOf("هuمu|يUقiنUن")).toBe("هُمُ يُوقِنُون");
-  expect(arabicOf("~aللa")).toBe("… اَللَ");
+  expect(arabicOf("يūQiنūن")).toBe("يُوقِنُون");
+  expect(arabicOf("aللa")).toBe("اَللَ");
 });
 
 test("issues are the shown marks and each time the tracker loses the reader", () => {

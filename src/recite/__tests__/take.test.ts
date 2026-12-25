@@ -670,6 +670,39 @@ test("every session of a take starts with the take's policy, and the state knows
   await take.stopTake();
 });
 
+test("Teacher mode's memorization sessions confirm a skip after one word read on past it, keeping the take's policy; free recitation is unchanged", async () => {
+  const policy = { pronunciation: true, minConfidence: 0.5 };
+  const started = take.startTake({ quran, page: 1, source, policy, teacher: true }).catch(() => {});
+  await settle();
+  source.starts[0].resolve();
+  await started;
+  const early = { ...policy, confirmOmission: { afterWords: 1 } };
+  expect(sessions[0].policy).toEqual(early);
+  // Lost before the first lock: the free recitation fallback keeps the take's policy as it is.
+  const lostAt = (timeMs: number): EngineEvent => ({ type: "position", v: 1, timeMs, referenceVersion: "ref-v2", expected: null, observed: [], state: "lost" });
+  sessions[0].emit(lostAt(500));
+  sessions[0].emit(lostAt(5_000));
+  await settle();
+  expect(sessions[1].mode).toBe("free");
+  expect(sessions[1].policy).toBe(policy);
+  // The lock hands back to memorization, which confirms skips early again.
+  sessions[1].emit(locked(word(2, 1, 1), 5_500));
+  await settle();
+  expect(sessions[2].mode).toBe("memorization");
+  expect(sessions[2].policy).toEqual(early);
+  await take.stopTake();
+});
+
+test("a Teacher take's own omission policy wins over the early one", async () => {
+  const policy = { confirmOmission: { afterWords: 3 } };
+  const started = take.startTake({ quran, page: 1, source, policy, teacher: true }).catch(() => {});
+  await settle();
+  source.starts[0].resolve();
+  await started;
+  expect(sessions[0].policy).toEqual(policy);
+  await take.stopTake();
+});
+
 test("Teacher mode's beep beep at a skip silences the mic's audio the same way, for the beeps and their tail", async () => {
   const { beep, openChime, closeChime, BEEP_QUIET_MS, QUIET_MS } = require("../chime") as typeof import("../chime");
   expect(BEEP_QUIET_MS).toBeGreaterThan(QUIET_MS); // two beeps run longer than the one blip
@@ -732,6 +765,20 @@ describe("free recitation fallback only at the start of a take", () => {
     state: "lost",
   });
 
+  test("digital silence cannot earn a word, but even one quiet sample lets the tracker through", async () => {
+    await listening();
+    source.sink!(new Float32Array(1600), 16000);
+    sessions[0].emit(locked(word(1, 1, 2), 100));
+    expect(store.get().said.size).toBe(0);
+    const quiet = new Float32Array(1600);
+    quiet[800] = 1 / 32768;
+    source.sink!(quiet, 16000);
+    sessions[0].emit(locked(word(1, 1, 2), 200));
+    expect(store.get().said.size).toBeGreaterThan(0);
+    expect(sessions[0].pushed).toHaveLength(2);
+    await take.stopTake();
+  });
+
   test("once locked onto a passage, staying lost never switches to free recitation", async () => {
     await listening();
     sessions[0].emit(locked(word(1, 1, 2), 500));
@@ -740,6 +787,22 @@ describe("free recitation fallback only at the start of a take", () => {
     await settle();
     expect(sessions).toHaveLength(1);
     expect(sessions[0].mode).toBe("memorization");
+    await take.stopTake();
+  });
+
+  test("the store follows the live session's tracker state, not a retired one's", async () => {
+    await listening();
+    sessions[0].emit(lostAt(500));
+    expect(store.get().tracker).toBe("lost");
+    sessions[0].emit(locked(word(1, 1, 2), 600));
+    expect(store.get().tracker).toBe("locked");
+    // Al-Fātiḥah's last word rolls the take on into Al-Baqarah; the retired session's positions no longer count.
+    const last = quran.surahs[0].ayahs;
+    sessions[0].emit(locked(word(1, last, quran.ayahAt(1, last)!.words.length), 900));
+    await settle();
+    expect(sessions).toHaveLength(2);
+    sessions[0].emit(lostAt(1_000));
+    expect(store.get().tracker).toBe("locked");
     await take.stopTake();
   });
 
