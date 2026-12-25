@@ -14,8 +14,8 @@ test("an upright page fits the screen", () => {
 test("a wide page fills its lines with larger text and grows to scroll", () => {
   const upright = pageMetrics({ width: 1032, height: 1376, ...BARS }, 15);
   const wide = pageMetrics({ width: 1376, height: 1032, ...BARS }, 15);
-  // A printed line is 16 font sizes wide; anything smaller spreads its words apart.
-  expect(wide.size * 16).toBeCloseTo(wide.width);
+  // A printed line is 17 font sizes wide; anything smaller spreads its words apart.
+  expect(wide.size * 17).toBeCloseTo(wide.width);
   expect(wide.size).toBeGreaterThan(upright.size);
   expect(wide.height).toBeGreaterThanOrEqual(15 * wide.rowH + BARS.top + BARS.bottom);
 });

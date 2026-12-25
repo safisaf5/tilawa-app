@@ -197,10 +197,17 @@ export const fr: Translation = {
   next: "Suivant",
   // Teacher mode's hold at a mistake
   holdPlaying: "Ce que tu as récité",
-  holdRepeat: "Répète ce passage du verset",
   holdSkipped: "Tu as sauté un passage. Reviens à",
   holdGaveUp: "Récite-le d'un trait, avec ce qui précède et ce qui suit.",
+  holdRestart: "Reprends à partir de",
+  holdPhrase: (restart, word) => `Reprends à partir de ${restart}. Le mot à corriger : ${word}.`,
   skip: "Passer",
+  // Teacher mode: where Tilawa has you, and a take that never found you
+  placeFinding: "Recherche de ta position…",
+  placeAgain: "Position perdue. Reviens un peu en arrière et continue.",
+  placeAt: (surah, ayah) => `${surah}, verset ${ayah}`,
+  notFoundTitle: "Tilawa n'a pas trouvé où tu récitais",
+  notFoundBody: "Commence sur la page affichée, et récite clairement quelques mots.",
   // Reports
   reportTitleDispute: "Envoyer ce moment ?",
   reportTitleMissed: "Faute non détectée",
@@ -285,6 +292,14 @@ export const fr: Translation = {
   welcomeShareBody: "Quand Tilawa marque une faute, elle peut envoyer à son équipe les quelques secondes autour. Sans nom ni compte. Chaque extrait l'aide à mieux écouter.",
   welcomeFlagged: "Moment signalé",
   welcomeChangeLater: "Tu peux changer d'avis dans Réglages.",
+  // Feedback
+  feedback: "Donner mon avis",
+  feedbackHelp: "Signaler un problème ou proposer une idée.",
+  feedbackPlaceholder: "Qu'est-ce qui n'a pas marché, ou qu'aimerais-tu voir dans l'app ?",
+  feedbackPrivacy:
+    "Ton message est envoyé à l'équipe Tilawa avec la version de l'app, sa langue et la version du système de ton téléphone. Aucun nom, e-mail ou enregistrement n'est joint. Pour avoir une réponse, écris à help@tilawa.dev.",
+  feedbackSent: "Merci. L'équipe Tilawa a bien reçu ton message.",
+  feedbackFailed: "Envoi impossible. Vérifie ta connexion et réessaie. Ton message est toujours là.",
   // About
   aboutBody:
     "Un mushaf qui suit ta récitation mot à mot, entièrement sur ton téléphone. Gratuit, open source (MIT), et l'app de référence du SDK @tilawa/core.",

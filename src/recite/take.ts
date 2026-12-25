@@ -326,6 +326,7 @@ function begin({ quran, page, sound, teacher, debug, source = microphone({ sound
   let lostSince: number | null = null;
   /** True once the take has locked onto a passage: free recitation fallback only applies before the first lock. */
   let lockedOnce = false;
+  let hasSignal = false;
   /** Shows the live session's checker events held back until the first lock. */
   let held: (() => void)[] = [];
   /** The listen that holds the mic: from the moment it starts the source, even part-started, to its release. */
@@ -373,8 +374,11 @@ function begin({ quran, page, sound, teacher, debug, source = microphone({ sound
         hear(me);
         note(me, e);
       }
+      // A final flush can guess a word on all-zero input. Keep the audio clock intact but ignore those guesses.
+      if (!hasSignal && me.pushedMs > 0) return;
       // Once a session is retired, only its checker verdicts still count.
       if (e.type === "position" && live !== me) return;
+      if (e.type === "position") reciteStore.dispatch({ type: "tracker", state: e.state });
       const a = actionOf(e, quran.gOf, session.id, passage);
       const show = () => {
         if (a) reciteStore.dispatch(a);
@@ -426,12 +430,14 @@ function begin({ quran, page, sound, teacher, debug, source = microphone({ sound
     reciteStore.dispatch({ type: "drop", sessionId: l.session.id });
   };
 
+  /** Teacher mode holds a skip as soon as it is confirmed: one word read on past it is enough, unless the take says otherwise. */
+  const declared = teacher ? { confirmOmission: { afterWords: 1 }, ...policy } : policy;
   /** A memorization session from `fromAyah` to the end of `surah`, and its first and last g. */
   const memorization = (surah: number, fromAyah: number) => {
     const s = quran.surahs[surah - 1];
     const first = quran.ayahAt(surah, fromAyah)!;
     const last = quran.ayahAt(surah, s.ayahs)!;
-    return { session: engine.startMemorization({ surah, fromAyah, toAyah: s.ayahs }, policy), passage: [first.g0, quran.ayahEndG(last)] as const };
+    return { session: engine.startMemorization({ surah, fromAyah, toAyah: s.ayahs }, declared), passage: [first.g0, quran.ayahEndG(last)] as const };
   };
 
   /** Ends the live session with `end` and makes `next` live, handing it the take's audio from take ms `from`. */
@@ -492,6 +498,7 @@ function begin({ quran, page, sound, teacher, debug, source = microphone({ sound
     if (!l || l.session.state !== "active" || self.muted) return;
     if (rate !== RATE) return void fail(self, new Error(`The microphone sent ${rate} Hz audio; Tilawa needs ${RATE} Hz`));
     const pcm = muffle(heard);
+    if (!hasSignal) hasSignal = pcm.some((sample) => sample !== 0);
     tape.write(pcm);
     hearLevel(pcm);
     push(l, pcm);

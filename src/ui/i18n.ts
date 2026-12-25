@@ -193,10 +193,17 @@ const en = {
   next: "Next",
   // Teacher mode's hold at a mistake
   holdPlaying: "What you recited",
-  holdRepeat: "Repeat this part of the āyah",
   holdSkipped: "You skipped ahead. Go back to",
   holdGaveUp: "Recite it fluently with what comes before and after.",
+  holdRestart: "Start again from",
+  holdPhrase: (restart: string, word: string) => `Start again from ${restart}. The word to get right: ${word}.`,
   skip: "Skip",
+  // Teacher mode: where Tilawa has you, and a take that never found you
+  placeFinding: "Finding your place…",
+  placeAgain: "Lost your place. Go back a little and carry on.",
+  placeAt: (surah: string, ayah: string) => `${surah}, āyah ${ayah}`,
+  notFoundTitle: "Couldn't find where you were reciting",
+  notFoundBody: "Start from the page in view, and recite clearly for a few words.",
   // Reports
   reportTitleDispute: "Send this moment?",
   reportTitleMissed: "Report a missed mistake",
@@ -281,6 +288,14 @@ const en = {
   welcomeShareBody: "When Tilawa marks a mistake, it can send the few seconds around it to the Tilawa team. No name, no account. Each one teaches the next version to listen more closely.",
   welcomeFlagged: "Flagged moment",
   welcomeChangeLater: "You can change this any time in Settings.",
+  // Feedback
+  feedback: "Send feedback",
+  feedbackHelp: "Report a problem or suggest an idea.",
+  feedbackPlaceholder: "What went wrong, or what would you like to see?",
+  feedbackPrivacy:
+    "Sends your message to the Tilawa team, with the app version, app language and your phone's system version. No name, email or recording is attached. For a reply, write to help@tilawa.dev.",
+  feedbackSent: "Thank you. The Tilawa team has your message.",
+  feedbackFailed: "Couldn't send. Check your connection and try again. Your message is still here.",
   // About
   aboutBody:
     "A Quran reader that follows your recitation word by word, entirely on your phone. It is free, open source (MIT) and the reference app for the @tilawa/core SDK.",
@@ -482,10 +497,16 @@ const ar: Strings = {
   markStep: (label, n, of) => `${label} ${n} من ${of}`,
   next: "التالي",
   holdPlaying: "ما قرأته",
-  holdRepeat: "أعد هذا الجزء من الآية",
   holdSkipped: "تخطّيتَ جزءًا. ارجع إلى",
   holdGaveUp: "اقرأها متصلة بما قبلها وما بعدها.",
+  holdRestart: "أعد من",
+  holdPhrase: (restart, word) => `أعد من ${restart}. الكلمة المطلوبة: ${word}.`,
   skip: "تخطَّ",
+  placeFinding: "يبحث عن موضعك…",
+  placeAgain: "فُقد موضعك. ارجع قليلًا وتابع.",
+  placeAt: (surah, ayah) => `${surah}، الآية ${ayah}`,
+  notFoundTitle: "لم يُعثر على موضع تلاوتك",
+  notFoundBody: "ابدأ من الصفحة الظاهرة، واقرأ بوضوح بضع كلمات.",
   reportTitleDispute: "إرسال هذه اللحظة؟",
   reportTitleMissed: "الإبلاغ عن خطأ لم يُكتشف",
   reportWillSend: "سيُرسل ما يلي إلى فريق تلاوة:",
@@ -566,6 +587,13 @@ const ar: Strings = {
   welcomeShareBody: "حين ينبّه تلاوة إلى خطأ، يمكنه أن يرسل الثواني القليلة حوله إلى فريق تلاوة، بلا اسم ولا حساب. كل مقطع يعلّم الإصدار القادم أن يُحسن الإصغاء.",
   welcomeFlagged: "لحظة منبَّه عليها",
   welcomeChangeLater: "يمكنك تغيير هذا في أي وقت من الإعدادات.",
+  feedback: "أرسل ملاحظاتك",
+  feedbackHelp: "أبلغ عن مشكلة أو اقترح فكرة.",
+  feedbackPlaceholder: "ما المشكلة التي واجهتها، أو ما الذي تودّ إضافته؟",
+  feedbackPrivacy:
+    "تُرسل رسالتك إلى فريق تلاوة مع إصدار التطبيق ولغته وإصدار نظام هاتفك، بلا اسم ولا بريد ولا تسجيل صوتي. وإن أردت ردًّا فراسلنا على help@tilawa.dev.",
+  feedbackSent: "شكرًا لك. وصلت رسالتك إلى فريق تلاوة.",
+  feedbackFailed: "تعذّر الإرسال. تحقق من اتصالك وحاول مجددًا. ما زالت رسالتك موجودة.",
   aboutBody:
     "مصحف يتابع تلاوتك كلمةً كلمة، على هاتفك بالكامل. مجاني ومفتوح المصدر (MIT)، وهو التطبيق المرجعي لحزمة ‎@tilawa/core.",
   credits: "شكر وتقدير",
