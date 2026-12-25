@@ -11,6 +11,7 @@ import { quran } from "../src/quran/data";
 import { BottomBar, TOP_BAR, TopBar } from "../src/reader/Chrome";
 import { ContinuousView } from "../src/reader/ContinuousView";
 import { DebugPanel } from "../src/reader/DebugPanel";
+import { holdPhrase, neverFound, placeOf, slotOf } from "../src/reader/feedback";
 import { PageView } from "../src/reader/PageView";
 import type { PagerHandle } from "../src/reader/PageView";
 import { DEV_CLIPS, resumeRecitation, startRecitation, stopRecitation } from "../src/reader/session";
@@ -47,7 +48,7 @@ const ALERT_MS = 4_000;
 
 export default function Reader() {
   const { c } = useColors();
-  const { t, rtl, num } = useI18n();
+  const { t, rtl, num, lang } = useI18n();
   const mode = useSetting("mode");
   const fontSize = useSetting("fontSize");
   const debug = useSetting("debug");
@@ -75,6 +76,8 @@ export default function Reader() {
   const bookmarked = useBookmarked(page);
   const [sheet, setSheet] = useState<SheetState>(null);
   const [marks, setMarks] = useState<Marks | null>(null);
+  /** The last Teacher take stopped without ever finding the reader: a card says so until the next tap or take. */
+  const [notFound, setNotFound] = useState(false);
   const status = useRecite((s) => s.status);
   const error = useRecite((s) => s.error);
   const paused = useRecite((s) => s.paused);
@@ -84,6 +87,12 @@ export default function Reader() {
   const alerted = useRecite((s) => (s.alert ? s.mistakes.get(s.alert.id) : undefined));
   const hold = useRecite((s) => s.hold);
   const held = useRecite((s) => (s.hold ? s.mistakes.get(s.hold.id) : undefined));
+  const slot = useRecite((s) => slotOf(s, { marks: !!marks, notFound }));
+  // Teacher mode's place: the āyah the tracker has the reader in (the same object all through it), or still finding them.
+  const place = useRecite((s) => {
+    const p = placeOf(s);
+    return p.found ? quran.ayahOfG(p.g) : p.again ? "again" : "finding";
+  });
   // Teacher mode's qari: the hold's card says when he recites, and why he couldn't.
   const hearing = useHearing();
   const qari = held && hearing.status !== "idle" && hearing.g === held.g ? hearing.status : undefined;
@@ -131,6 +140,8 @@ export default function Reader() {
   const gaveUp = hold?.phase === "gaveUp";
   /** Held at a skip and not given up on: the card sends the reader back to the first skipped word. */
   const skipped = !!held && isSkip(held.errorClass) && !gaveUp;
+  // The held word in its āyah, and where to start again; the card re-renders on each lock while held (`hold.at`).
+  const phrase = hold && held ? holdPhrase(reciteStore.get(), hold, held.errorClass, quran) : null;
   useEffect(() => {
     if (!gaveUp) return;
     const timer = setTimeout(() => reciteStore.dispatch({ type: "skip" }), ALERT_MS);
@@ -142,7 +153,9 @@ export default function Reader() {
     setChrome(true);
     const ask = getSettings().share === "unasked" && reportsAvailable;
     // Hide mode always ends on its summary; a take that heard pronunciation notes, or left words to review, does too.
-    if (summary.hide || summary.pronunciation?.total || summary.review) setSheet({ kind: "summary", summary });
+    // A Teacher take that never found the reader says so instead.
+    if (neverFound(reciteStore.get())) setNotFound(true);
+    else if (summary.hide || summary.pronunciation?.total || summary.review) setSheet({ kind: "summary", summary });
     else if (ask) setSheet({ kind: "ask" });
   }, []);
   const toggleMic = useCallback(
@@ -152,6 +165,7 @@ export default function Reader() {
       if (status === "stopping") return;
       setChrome(false);
       setMarks(null);
+      setNotFound(false);
       await startRecitation(pageRef.current, clip);
       // A take that failed to start (mic denied) brings the bar back, so the mic is there to try again.
       if (reciteStore.get().status === "error") setChrome(true);
@@ -168,6 +182,7 @@ export default function Reader() {
     setSheet({ kind: "mistake", mistake: m });
   }, []);
   const toggleChrome = useCallback(() => {
+    setNotFound(false);
     // When there are no marked mistakes on screen, toggle immediately with zero timer delay.
     if (reciteStore.get().mistakes.size === 0) return setChrome((v) => !v);
     setTimeout(() => {
@@ -228,7 +243,7 @@ export default function Reader() {
           onSettings={onSettings}
         />
       )}
-      {status === "loading" || status === "error" || status === "paused" ? (
+      {slot === "status" ? (
         <Animated.View entering={rise(10)} exiting={sink(10)} style={[styles.note, { bottom: bottom + 10 }]} pointerEvents="box-none">
           <View style={[styles.noteCard, { backgroundColor: c.raised, borderColor: c.rule }]}>
           <Text
@@ -262,8 +277,9 @@ export default function Reader() {
           ) : null}
           </View>
         </Animated.View>
-      ) : hold && held && reciting ? (
-        // Teacher mode holds the reader at the mistake: its kind, the expected word large, and what to do now.
+      ) : slot === "hold" && hold && held && phrase ? (
+        // Teacher mode holds the reader at the mistake: its kind, the word in a few words of its āyah, and where to start
+        // again (hide mode's phrase keeps to words already shown).
         <Animated.View key={hold.id} entering={rise(10)} exiting={sink(10)} style={[styles.note, { bottom: bottom + 10 }]} pointerEvents="box-none">
           <Pressable
             onPress={() => (gaveUp ? reciteStore.dispatch({ type: "skip" }) : openMistake(held.g))}
@@ -275,12 +291,37 @@ export default function Reader() {
               <View style={[styles.dot, { backgroundColor: c.checker }]} />
               <Text style={[typeScale(rtl).small, { color: c.ink }]}>{t.mistakeClass[held.errorClass] ?? t.otherMistake}</Text>
             </View>
-            {skipped ? <Text style={[typeScale(rtl).small, { color: c.muted, textAlign: "center" }]}>{t.holdSkipped}</Text> : null}
-            {held.errorClass !== "added_word" ? <Text style={[styles.holdWord, { color: c.ink }]}>{`\u00A0${quran.wordText(held.g)}\u00A0`}</Text> : null}
-            {skipped ? null : (
-              <Text style={[typeScale(rtl).small, { color: c.muted, textAlign: "center" }]}>
-                {hold.phase === "play" ? playing : hold.phase === "listen" ? t.holdRepeat : t.holdGaveUp}
-              </Text>
+            {hold.phase === "listen" ? (
+              <Text style={[typeScale(rtl).small, { color: c.muted, textAlign: "center" }]}>{skipped ? t.holdSkipped : t.holdRestart}</Text>
+            ) : null}
+            <Text
+              style={[styles.holdPhrase, { color: c.muted }]}
+              accessibilityLabel={
+                held.errorClass === "added_word" || phrase.restart === held.g
+                  ? `${t.holdRestart} ${quran.wordText(phrase.restart)}`
+                  : t.holdPhrase(quran.wordText(phrase.restart), quran.wordText(held.g))
+              }
+            >
+              {/* Spaces either side: Android clips the Mushaf face's overhanging marks to the text's own width. */}
+              {"\u00A0"}
+              {phrase.words.map((g, i) => (
+                <Text
+                  key={g}
+                  style={
+                    g === held.g && held.errorClass !== "added_word"
+                      ? { color: c.checker }
+                      : g === phrase.restart
+                        ? { color: c.accent, textDecorationLine: "underline" }
+                        : null
+                  }
+                >
+                  {(i ? " " : "") + quran.wordText(g)}
+                </Text>
+              ))}
+              {"\u00A0"}
+            </Text>
+            {hold.phase === "listen" ? null : (
+              <Text style={[typeScale(rtl).small, { color: c.muted, textAlign: "center" }]}>{hold.phase === "play" ? playing : t.holdGaveUp}</Text>
             )}
             {qari === "offline" || qari === "failed" ? (
               <Text style={[typeScale(rtl).small, { color: c.muted, textAlign: "center" }]}>{qari === "offline" ? t.qariOffline : t.qariFailed}</Text>
@@ -292,7 +333,7 @@ export default function Reader() {
             )}
           </Pressable>
         </Animated.View>
-      ) : alerted && reciting ? (
+      ) : slot === "alert" && alerted ? (
         // The mistake as it shows: its kind and the word that was expected (only that word, so hide mode gives nothing
         // further away). Tap for its sheet.
         <Animated.View key={alerted.id} entering={rise(10)} exiting={sink(10)} style={[styles.note, { bottom: bottom + 10 }]} pointerEvents="box-none">
@@ -317,7 +358,30 @@ export default function Reader() {
             ) : null}
           </Pressable>
         </Animated.View>
-      ) : marks && !reciting ? (
+      ) : slot === "place" ? (
+        // Teacher mode, between holds: whether the tracker has found the reader, and the āyah it has them in.
+        <Animated.View key="place" entering={rise(10)} exiting={sink(10)} style={[styles.note, { bottom: bottom + 10 }]} pointerEvents="none">
+          <View style={[styles.noteCard, styles.marks, { backgroundColor: c.raised, borderColor: c.rule }]}>
+            <View style={[styles.dot, { backgroundColor: typeof place === "string" ? c.muted : c.accent }]} />
+            <Text accessibilityLiveRegion="polite" style={[typeScale(rtl).small, { color: typeof place === "string" ? c.muted : c.ink, flexShrink: 1 }]}>
+              {place === "finding"
+                ? t.placeFinding
+                : place === "again"
+                  ? t.placeAgain
+                  : t.placeAt(lang === "ar" ? quran.surahs[place.s - 1].nameAr : quran.surahs[place.s - 1].nameEn, num(place.a))}
+            </Text>
+          </View>
+        </Animated.View>
+      ) : slot === "notFound" ? (
+        <Animated.View key="notFound" entering={rise(10)} exiting={sink(10)} style={[styles.note, { bottom: bottom + 10 }]} pointerEvents="none">
+          <View style={[styles.noteCard, { backgroundColor: c.raised, borderColor: c.rule }]}>
+            <Text accessibilityLiveRegion="polite" style={[typeScale(rtl).small, { color: c.ink, textAlign: "center" }]}>
+              {t.notFoundTitle}
+            </Text>
+            <Text style={[typeScale(rtl).small, { color: c.muted, textAlign: "center" }]}>{t.notFoundBody}</Text>
+          </View>
+        </Animated.View>
+      ) : slot === "marks" && marks ? (
         <Animated.View entering={rise(10)} exiting={sink(10)} style={[styles.note, { bottom: bottom + 10 }]} pointerEvents="box-none">
           <View style={[styles.noteCard, styles.marks, marks.of > 1 && { paddingEnd: 6 }, { backgroundColor: c.raised, borderColor: c.rule }]}>
             <View style={[styles.dot, { backgroundColor: marks.kind === "mistake" || marks.kind === "review" ? c.checker : c.note }]} />
@@ -391,6 +455,6 @@ const styles = StyleSheet.create({
   marks: { flexDirection: "row", gap: 8, minHeight: 44, paddingVertical: 0 },
   dot: { width: 7, height: 7, borderRadius: 3.5 },
   alertWord: { fontFamily: fonts.quran, fontSize: 22, lineHeight: 44 },
-  holdWord: { fontFamily: fonts.quran, fontSize: 34, lineHeight: 64 },
+  holdPhrase: { fontFamily: fonts.quran, fontSize: 28, lineHeight: 56, textAlign: "center", writingDirection: "rtl" },
   statusBar: { position: "absolute", top: 0, left: 0, right: 0 },
 });

@@ -46,7 +46,7 @@ Open the page the clip starts on, then tap the clip under **Display**. Clips for
 
 The model ships inside the app, so recitation works offline. This app passes `telemetry: false` to `createTilawa`. The SDK sends anonymous usage counts by default, so decide which you want in yours: see [the SDK's telemetry page](https://github.com/yazinsai/tilawa/blob/main/docs/telemetry.md).
 
-Audio leaves the phone only as a problem report the reader chose to share. Reports are off in your build unless you set `EXPO_PUBLIC_TILAWA_INGEST_KEY` in `.env`. To collect them on your own server, set `EXPO_PUBLIC_TILAWA_REPORT_ENDPOINT` too. `node tools/report-sink.mjs` runs a local stand-in.
+Audio leaves the phone only as a problem report the reader chose to share. Settings → Send feedback sends a written note, without audio, to `/api/v1/feedback` on the same server. Both are off in your build unless you set `EXPO_PUBLIC_TILAWA_INGEST_KEY` in `.env`. To collect them on your own server, set `EXPO_PUBLIC_TILAWA_REPORT_ENDPOINT` too. `node tools/report-sink.mjs` runs a local stand-in.
 
 **Hear a qari** needs the network the first time a word's āyah is heard. When the reader taps it on a mistake or note, or has turned on "Qari after my attempt" for Teacher mode, the app asks `api.quran.com` for that āyah's recording and word timings and downloads the recording from Quran Foundation's audio hosts. The requests carry the reciter and the āyah, with no cookies, id or audio of the reader's; the servers see the phone's internet address, as any server does. Nothing is fetched before that. Recordings stay in the cache directory for up to 7 days and 40 MB, so hearing a word again needs no network.
 

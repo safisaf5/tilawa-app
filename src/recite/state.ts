@@ -1,4 +1,4 @@
-import type { CheckerEvent, ErrorClass } from "@tilawa/core";
+import type { CheckerEvent, ErrorClass, TrackerState } from "@tilawa/core";
 import { groupOf, isPronunciation } from "./pronunciation";
 import type { PronGroup } from "./pronunciation";
 
@@ -52,6 +52,8 @@ export type ReciteState = {
   pronunciation: boolean;
   /** g of the tracker's locked position. */
   current?: number;
+  /** The live session's latest tracker state (locked, ambiguous, lost, acquiring); kept after the stop, cleared by the next start. */
+  tracker?: TrackerState;
   /** g's passed by the tracker this session. */
   said: Set<number>;
   hints: Set<number>;
@@ -88,6 +90,8 @@ export type ReciteAction =
   | { type: "fail"; error: string }
   /** A locked position at `g`; `from` is where its evidence span starts, used on the first lock only. */
   | { type: "locked"; g: number; from?: number }
+  /** The live session's tracker state, from each of its position events. */
+  | { type: "tracker"; state: TrackerState }
   | { type: "checker"; sessionId: string; event: CheckerEvent; g: number }
   /** Reveal the first word at or after `from` that is still hidden, up to `last` (the Quran's last word). */
   | { type: "hint"; from: number; last: number }
@@ -199,14 +203,14 @@ export function reduce(s: ReciteState, a: ReciteAction): ReciteState {
       // A new take keeps hide mode and clears what the last one marked.
       return { ...initialState, hide: s.hide, pronunciation: !!a.pronunciation, teacher: !!a.teacher, status: "loading", startedAt: a.at };
     case "listening":
-      return s.status === "loading" ? { ...s, status: "listening" } : s;
+      return s.status === "loading" ? { ...s, status: "listening", tracker: s.tracker ?? "acquiring" } : s;
     case "pause":
       // A second pause (a resume that failed) only takes the new reason. A take still starting can pause too.
       if (s.status === "paused") return s.paused === a.reason ? s : { ...s, paused: a.reason };
       if (s.status !== "listening" && s.status !== "loading") return s;
       return { ...s, status: "paused", paused: a.reason, recited: recitedSpans(s, a.at), startedAt: undefined };
     case "resume":
-      return s.status === "paused" ? { ...s, status: "listening", paused: undefined, startedAt: a.at } : s;
+      return s.status === "paused" ? { ...s, status: "listening", tracker: s.tracker ?? "acquiring", paused: undefined, startedAt: a.at } : s;
     case "stop":
       return s.status === "loading" || s.status === "listening" || s.status === "paused" ? { ...s, status: "stopping" } : s;
     case "stopped":
@@ -234,13 +238,14 @@ export function reduce(s: ReciteState, a: ReciteAction): ReciteState {
       if (m) mistakes.set(id, m);
       else mistakes.delete(id);
       // The reader hears of each new mistake or v5 pronunciation finding once, when it first shows (an owed word later
-      // confirmed isn't news), and not at all if it is taken down first. Teacher mode holds only on memorization mistakes.
+      // confirmed isn't news), and not at all if it is taken down first. Teacher mode holds only on memorization mistakes,
+      // and keeps pronunciation notes quiet: their underline and the summary still show them.
       const showing = !!m && shown(m);
       const isPron = isPronunciation(e.errorClass);
       const news = showing && !(was && shown(was));
       const memNews = news && !isPron;
       let alert = s.alert;
-      if (news) alert = { id, g };
+      if (news && !(isPron && s.teacher)) alert = { id, g };
       else if (!showing && alert?.id === id) alert = undefined;
       let hold = s.hold;
       // Teacher mode holds the reader at a memorization mistake as it first shows. The held one taken down (resolved:
@@ -248,8 +253,12 @@ export function reduce(s: ReciteState, a: ReciteAction): ReciteState {
       if (memNews && s.teacher && !hold && s.status === "listening") hold = { id, g, phase: isSkip(e.errorClass) ? "listen" : "play", at: s.current, retry: false, tries: 0 };
       else if (hold?.id === id && !showing) hold = undefined;
       else if (hold?.retry && g === hold.g && id !== hold.id && !isPronunciation(e.errorClass) && (e.state === "suspected" || e.state === "confirmed")) hold = failed(hold);
-      return { ...s, mistakes, alert, hold };
+      // A verdict first seen during the final flush has no live retry. Keep it reachable from the summary.
+      const review = memNews && s.teacher && s.status === "stopping" ? new Set([...s.review, id]) : s.review;
+      return { ...s, mistakes, alert, hold, review };
     }
+    case "tracker":
+      return a.state === s.tracker ? s : { ...s, tracker: a.state };
     case "hint": {
       let g = a.from;
       // A word already uncovered by its mistake is in view: the hint goes to the next hidden one.
@@ -349,7 +358,7 @@ export function summary(s: ReciteState, pageOfG: (g: number) => number) {
     words: s.said.size,
     mistakes: mistakesOf(s).length,
     hints: s.hints.size,
-    /** Words to go over again: each held mistake the reader skipped or gave up on. */
+    /** Words to go over again: each missed retry or late memorization verdict. */
     review: new Set(reviewOf(s).map((m) => m.g)).size,
     pages: [...new Set([...s.said].map(pageOfG))].sort((x, y) => x - y),
     pronunciation: s.pronunciation ? { total: Object.values(notes).reduce((a, n) => a + n, 0), byGroup: notes } : undefined,
