@@ -38,7 +38,9 @@ export function Screen({ title, children, fixed }: { title: string; children: Re
       {fixed ? (
         <View style={[styles.root, { paddingBottom: insets.bottom }]}>{children}</View>
       ) : (
-        <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 40 }]}>{children}</ScrollView>
+        <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 40 }]}>
+          {children}
+        </ScrollView>
       )}
     </View>
   );
